@@ -1,12 +1,13 @@
-import json 
-import time 
-from datetime import date, timedelta 
+import json
+import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
 
 WEB = "https://api-web.nhle.com"
 RAW = Path(__file__).resolve().parent.parent / "raw"
+
 
 def land(url: str, out_path: Path) -> dict | None:
 
@@ -26,15 +27,14 @@ def land(url: str, out_path: Path) -> dict | None:
         print(f"FAIL {resp.status_code} {url}")
         return None
 
-
     out_path.write_bytes(resp.content)
 
     meta = {
-    "url": url,
-    "status": resp.status_code,
-    "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    "bytes": len(resp.content),
-}
+        "url": url,
+        "status": resp.status_code,
+        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "bytes": len(resp.content),
+    }
 
     out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2))
 
@@ -42,9 +42,11 @@ def land(url: str, out_path: Path) -> dict | None:
 
     return resp.json()
 
-def fetch_scores(day: date)  -> dict | None:
+
+def fetch_scores(day: date) -> dict | None:
     d = day.isoformat()
     return land(f"{WEB}/v1/score/{d}", RAW / "score" / f"{d}.json")
+
 
 def fetch_boxscore(game_id: int) -> dict | None:
     """Detailed stats for one game: team totals plus player-level numbers."""
@@ -52,8 +54,10 @@ def fetch_boxscore(game_id: int) -> dict | None:
         f"{WEB}/v1/gamecenter/{game_id}/boxscore",
         RAW / "boxscore" / f"{game_id}.json",
     )
-def game_ids_from_scores(payload:dict) -> list[int]:
-    return [g["id"] for g in payload.get("games",[])]
+
+
+def game_ids_from_scores(payload: dict) -> list[int]:
+    return [g["id"] for g in payload.get("games", [])]
 
 
 def backfill(start: date, days: int, pause: float = 0.4) -> None:
@@ -69,10 +73,10 @@ def backfill(start: date, days: int, pause: float = 0.4) -> None:
             fetch_boxscore(game_id)
             time.sleep(pause)
 
+
 if __name__ == "__main__":
     # January 2025: mid-season, so every day has games. Good dense test data.
     #
     # Start small. Change days=30 to days=2 for a first run to confirm
     # everything works before pulling ~350 boxscores.
-    backfill(date(2025, 1, 1), days=60)   
-
+    backfill(date(2025, 1, 1), days=60)
