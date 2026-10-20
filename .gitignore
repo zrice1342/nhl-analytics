@@ -3,3 +3,4 @@ __pycache__/
 raw/
 *.duckdb
 .env
+.user.yml

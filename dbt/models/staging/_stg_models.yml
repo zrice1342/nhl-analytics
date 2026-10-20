@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: stg_games
+    columns:
+      - name: game_id
+        data_tests:
+          - unique
+          - not_null
+      - name: game_date
+        data_tests:
+          - not_null
+      - name: home_team_id
+        data_tests:
+          - not_null
+      - name: away_team_id
+        data_tests:
+          - not_null
+      - name: last_period_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['REG', 'OT', 'SO']
