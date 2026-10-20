@@ -5,16 +5,24 @@ from pathlib import Path
 import psycopg
 from dotenv import load_dotenv
 from psycopg.types.json import Jsonb
+from collections.abc import Callable
+from psycopg import sql
 
 load_dotenv()
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
 
-INSERT_SCORE = """
-    insert into raw.score (score_date, payload, source_url, http_status, response_bytes, fetched_at)
+INSERT = sql.SQL("""
+    insert into {table} ({key}, payload, source_url, http_status, response_bytes, fetched_at)
     values (%s, %s, %s, %s, %s, %s)
-    on conflict (score_date, fetched_at) do nothing
-"""
+    on conflict ({key}, fetched_at) do nothing
+""")
+
+SOURCES = [
+    ("score", "score_date", date.fromisoformat),
+    ("boxscore", "game_id", int),
+]
+
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 
@@ -30,17 +38,26 @@ def read_pair(data_path: Path) -> tuple[dict, dict]:
     return payload, meta
 
 
-def load_scores(conn: psycopg.Connection) -> None:
+def load_dir(
+    conn: psycopg.Connection,
+    table: str,
+    key_column: str,
+    parse_key: Callable[[str], date | int],) -> None:
+
+    query = INSERT.format(                                       
+        table=sql.Identifier("raw", table),
+        key=sql.Identifier(key_column),
+    )
     inserted = skipped = failed = 0
 
-    for path in data_files(RAW / "score"):
+    for path in data_files(RAW / table):                        
         try:
             payload, meta = read_pair(path)
             with conn.transaction():
                 cur = conn.execute(
-                    INSERT_SCORE,
+                    query,
                     (
-                        date.fromisoformat(path.stem),
+                        parse_key(path.stem),                    
                         Jsonb(payload),
                         meta["url"],
                         meta["status"],
@@ -56,13 +73,14 @@ def load_scores(conn: psycopg.Connection) -> None:
             failed += 1
             print(f"FAIL {path.name}: {type(e).__name__}: {e}")
 
-    print(f"raw.score: inserted {inserted}, skipped {skipped}, failed {failed}")
+    print(f"raw.{table}: inserted {inserted}, skipped {skipped}, failed {failed}")
 
 
 def main() -> None:
 
     with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
-        load_scores(conn)
+        for table, key_column, parse_key in SOURCES:
+            load_dir(conn, table, key_column, parse_key)
         row = conn.execute(
             "select (select count(*) from raw.score), (select count(*) from raw.boxscore)"
         ).fetchone()
