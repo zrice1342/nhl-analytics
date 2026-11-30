@@ -21,3 +21,21 @@ models:
           - accepted_values:
               arguments:
                 values: ['REG', 'OT', 'SO']
+                
+  - name: stg_skater_game_stats
+    columns:
+      - name: player_id
+        data_tests:
+          - not_null
+      - name: game_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_games')
+                field: game_id
+      - name: position
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['C', 'L', 'R', 'D']
