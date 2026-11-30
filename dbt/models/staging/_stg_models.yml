@@ -1,6 +1,30 @@
 version: 2
 
 models:
+  - name: base_score_games
+    columns:
+      - name: game_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: base_boxscore_team_sides
+    data_tests:                                        
+      - dbt_utils.unique_combination_of_columns:       
+          arguments:                                   
+            combination_of_columns: [game_id, is_home] 
+    columns:
+      - name: game_id
+        data_tests:
+          - not_null
+          - dbt_utils.at_least_one                     
+      - name: team_id
+        data_tests:
+          - not_null
+      - name: players
+        data_tests:
+          - not_null
+
   - name: stg_games
     columns:
       - name: game_id
@@ -23,10 +47,15 @@ models:
                 values: ['REG', 'OT', 'SO']
 
   - name: stg_skater_game_stats
+    data_tests:                                        
+      - dbt_utils.unique_combination_of_columns:       
+          arguments:                                   
+            combination_of_columns: [game_id, player_id] 
     columns:
       - name: player_id
         data_tests:
           - not_null
+          - dbt_utils.at_least_one                     
       - name: game_id
         data_tests:
           - not_null
@@ -41,10 +70,15 @@ models:
                 values: ['C', 'L', 'R', 'D']
 
   - name: stg_goalie_game_stats
+    data_tests:                                        
+      - dbt_utils.unique_combination_of_columns:       
+          arguments:                                   
+            combination_of_columns: [game_id, player_id] 
     columns:
       - name: player_id
         data_tests:
           - not_null
+          - dbt_utils.at_least_one                     
       - name: game_id
         data_tests:
           - not_null
@@ -57,30 +91,17 @@ models:
           - accepted_values:
               arguments:
                 values: ['W', 'L', 'O']
-  - name: base_boxscore_team_sides
-    columns:
-      - name: game_id
-        data_tests:
-          - not_null
-      - name: team_id
-        data_tests:
-          - not_null
-      - name: players
-        data_tests:
-          - not_null
-
-  - name: base_score_games
-    columns:
-      - name: game_id
-        data_tests:
-          - unique
-          - not_null
 
   - name: stg_goals
+    data_tests:                                        
+      - dbt_utils.unique_combination_of_columns:       
+          arguments:                                   
+            combination_of_columns: [game_id, goal_number] 
     columns:
       - name: game_id
         data_tests:
           - not_null
+          - dbt_utils.at_least_one                     
           - relationships:
               arguments:
                 to: ref('stg_games')
