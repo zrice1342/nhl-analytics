@@ -12,3 +12,20 @@ models:
           - unique
           - not_null
 
+  - name: fct_team_game_stats
+    columns:
+      - name: game_id
+        data_tests:
+          - not_null
+      - name: team_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: result
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['W', 'L', 'OTL']
