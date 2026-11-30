@@ -68,3 +68,36 @@ models:
       - name: players
         data_tests:
           - not_null
+
+  - name: base_score_games
+    columns:
+      - name: game_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_goals
+    columns:
+      - name: game_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_games')
+                field: game_id
+      - name: team_id
+        data_tests:
+          - not_null
+      - name: scorer_player_id
+        data_tests:
+          - not_null
+      - name: strength
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['ev', 'pp', 'sh']
+      - name: period_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['REG', 'OT', 'SO']
