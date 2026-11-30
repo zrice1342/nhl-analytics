@@ -57,3 +57,14 @@ models:
           - accepted_values:
               arguments:
                 values: ['W', 'L', 'O']
+  - name: base_boxscore_team_sides
+    columns:
+      - name: game_id
+        data_tests:
+          - not_null
+      - name: team_id
+        data_tests:
+          - not_null
+      - name: players
+        data_tests:
+          - not_null
