@@ -15,7 +15,7 @@ def land(url: str, out_path: Path) -> dict | None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if out_path.exists():
-        print(f"skip  {out_path.parent.name + " " + out_path.name}")
+        print(f"skip  {out_path.parent.name/out_path.name}")
         return json.loads(out_path.read_text(encoding="utf-8"))
 
     try:
@@ -39,7 +39,7 @@ def land(url: str, out_path: Path) -> dict | None:
 
     out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2))
 
-    print(f"ok {out_path.parent.name + " " + out_path.name} ({len(resp.content):,} bytes)")
+    print(f"ok {out_path.parent.name/out_path.name} ({len(resp.content):,} bytes)")
 
     return resp.json()
 
