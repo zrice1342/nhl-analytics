@@ -135,3 +135,16 @@ models:
               arguments:
                 min_value: 0
                 max_value: 1
+  - name: fct_shot_on_ice
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, event_id, player_id]
+    columns:
+      - name: player_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_players')
+                field: player_id
