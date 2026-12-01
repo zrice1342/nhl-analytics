@@ -21,6 +21,8 @@ INSERT = sql.SQL("""
 SOURCES = [
     ("score", "score_date", date.fromisoformat),
     ("boxscore", "game_id", int),
+    ("play_by_play", "game_id", int),
+    ("shifts", "game_id", int)
 ]
 
 

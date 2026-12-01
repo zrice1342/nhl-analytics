@@ -7,6 +7,7 @@ import httpx
 
 WEB = "https://api-web.nhle.com"
 RAW = Path(__file__).resolve().parent.parent / "raw"
+STATS = "https://api.nhle.com/stats/rest"
 
 
 def land(url: str, out_path: Path) -> dict | None:
@@ -14,7 +15,7 @@ def land(url: str, out_path: Path) -> dict | None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if out_path.exists():
-        print(f"skip  {out_path.name}")
+        print(f"skip  {out_path.parent.name + " " + out_path.name}")
         return json.loads(out_path.read_text(encoding="utf-8"))
 
     try:
@@ -38,7 +39,7 @@ def land(url: str, out_path: Path) -> dict | None:
 
     out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2))
 
-    print(f"ok {out_path.name} ({len(resp.content):,} bytes)")
+    print(f"ok {out_path.parent.name + " " + out_path.name} ({len(resp.content):,} bytes)")
 
     return resp.json()
 
@@ -53,6 +54,22 @@ def fetch_boxscore(game_id: int) -> dict | None:
     return land(
         f"{WEB}/v1/gamecenter/{game_id}/boxscore",
         RAW / "boxscore" / f"{game_id}.json",
+    )
+
+
+def fetch_play_by_play(game_id: int) -> dict | None:
+    """Every event in one game: shots with x/y coords, hits, faceoffs, penalties, goals."""
+    return land(
+        f"{WEB}/v1/gamecenter/{game_id}/play-by-play",
+        RAW / "play_by_play" / f"{game_id}.json",
+    )
+
+
+def fetch_shifts(game_id: int) -> dict | None:
+    """Every player shift in one game: start/end times, used for line combinations."""
+    return land(
+        f"{STATS}/en/shiftcharts?cayenneExp=gameId={game_id}",
+        RAW / "shifts" / f"{game_id}.json",
     )
 
 
@@ -71,6 +88,8 @@ def backfill(start: date, days: int, pause: float = 0.4) -> None:
 
         for game_id in game_ids_from_scores(scores):
             fetch_boxscore(game_id)
+            fetch_play_by_play(game_id)
+            fetch_shifts(game_id)
             time.sleep(pause)
 
 
