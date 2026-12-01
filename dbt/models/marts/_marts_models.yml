@@ -163,4 +163,18 @@ models:
       - name: cf_5v5
         data_tests:
           - not_null
+  - name: fct_unit_game_5v5
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, team_id, unit_type, unit_key]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "cardinality(player_ids) = case when unit_type = 'F' then 3 else 2 end"
+    columns:
+      - name: unit_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['F', 'D']
 
