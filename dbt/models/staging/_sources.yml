@@ -8,3 +8,8 @@ sources:
       - name: boxscore
       - name: play_by_play
       - name: shifts
+
+  - name: ml
+    schema: ml
+    tables:
+      - name: shot_xg
