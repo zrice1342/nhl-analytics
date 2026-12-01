@@ -27,6 +27,31 @@ agg as (
         sum(xg) filter (where not is_shooting_team)                   as xga
     from on_ice_5v5
     group by 1, 2
+),
+
+team_events as (
+    -- each 5v5 attempt counted once "for" the shooting team, once "against" the defending team
+    select game_id, shooting_team_id  as team_id, true  as is_for, xg
+    from {{ ref('fct_shots_xg') }}
+    where is_5v5
+
+    union all
+
+    select game_id, defending_team_id as team_id, false as is_for, xg
+    from {{ ref('fct_shots_xg') }}
+    where is_5v5
+),
+
+team_5v5 as (
+    select
+        game_id,
+        team_id,
+        count(*) filter (where is_for)      as team_cf,
+        count(*) filter (where not is_for)  as team_ca,
+        sum(xg)  filter (where is_for)      as team_xgf,
+        sum(xg)  filter (where not is_for)  as team_xga
+    from team_events
+    group by 1, 2
 )
 
 select
@@ -37,14 +62,20 @@ select
     sk.season,
     sk.position,
     sk.is_forward,
-    coalesce(a.cf, 0)   as cf_5v5,
-    coalesce(a.ca, 0)   as ca_5v5,
-    coalesce(a.ff, 0)   as ff_5v5,
-    coalesce(a.fa, 0)   as fa_5v5,
-    coalesce(a.gf, 0)   as gf_5v5,
-    coalesce(a.ga, 0)   as ga_5v5,
-    coalesce(a.xgf, 0)  as xgf_5v5,
-    coalesce(a.xga, 0)  as xga_5v5
+    coalesce(a.cf, 0)           as cf_5v5,
+    coalesce(a.ca, 0)           as ca_5v5,
+    coalesce(a.ff, 0)           as ff_5v5,
+    coalesce(a.fa, 0)           as fa_5v5,
+    coalesce(a.gf, 0)           as gf_5v5,
+    coalesce(a.ga, 0)           as ga_5v5,
+    coalesce(a.xgf, 0)          as xgf_5v5,
+    coalesce(a.xga, 0)          as xga_5v5,
+    coalesce(t.team_cf, 0)      as team_cf_5v5,
+    coalesce(t.team_ca, 0)      as team_ca_5v5,
+    coalesce(t.team_xgf, 0)     as team_xgf_5v5,
+    coalesce(t.team_xga, 0)     as team_xga_5v5
 from {{ ref('fct_skater_game_stats') }} sk
 left join agg a
     on a.game_id = sk.game_id and a.player_id = sk.player_id
+left join team_5v5 t
+    on t.game_id = sk.game_id and t.team_id = sk.team_id

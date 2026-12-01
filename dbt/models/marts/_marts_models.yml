@@ -153,6 +153,9 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [game_id, player_id]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "cf_5v5 <= team_cf_5v5 and ca_5v5 <= team_ca_5v5"
     columns:
       - name: player_id
         data_tests:
@@ -160,3 +163,4 @@ models:
       - name: cf_5v5
         data_tests:
           - not_null
+
