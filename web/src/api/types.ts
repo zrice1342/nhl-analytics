@@ -24,3 +24,15 @@ export interface SkaterSeason {
   xgf_pct_rel_5v5: number | null
   xgf_per60_5v5: number | null
 }
+
+export interface Player {
+  player_id: number
+  player_name: string
+  position: string
+  is_goalie: boolean
+  sweater_number: number | null
+  current_team_id: number
+  current_team_abbrev: string
+  first_game_date: string
+  last_game_date: string
+}

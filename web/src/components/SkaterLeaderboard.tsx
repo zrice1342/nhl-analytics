@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
 import type { SkaterSeason, SkaterSort } from '../api/types'
+import { Link } from 'react-router'
 import Tooltip from './Tooltip'
 
 type Position = 'F' | 'D' | undefined
@@ -146,7 +147,11 @@ export default function SkaterLeaderboard() {
               {data.map((row, i) => (
                 <tr key={row.player_id} className="border-b last:border-0 hover:bg-gray-50">
                   <td className="py-1.5 pr-4 text-gray-400">{i + 1}</td>
-                  <td className="py-1.5 pr-4 font-medium">{row.player_name}</td>
+                  <td className="py-1.5 pr-4 font-medium">
+                    <Link to={`/players/${row.player_id}`} className="hover:underline">
+                        {row.player_name}
+                    </Link>
+                    </td>
                   <td className="py-1.5 pr-4 text-gray-500">{row.teams}</td>
                   {COLUMNS.map((c) => (
                     <td key={c.label} className="py-1.5 pr-4 text-right tabular-nums">
