@@ -1,6 +1,8 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from api.db import pool
 from api.routers import games, leaderboards, players, teams
@@ -14,6 +16,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="NHL Analytics API", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("API_CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
 
 app.include_router(teams.router)
 app.include_router(players.router)
