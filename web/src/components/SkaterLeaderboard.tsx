@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
 import type { SkaterSeason, SkaterSort } from '../api/types'
+import Tooltip from './Tooltip'
 
 type Position = 'F' | 'D' | undefined
 
@@ -12,6 +13,7 @@ const dec = (v: number | null, digits = 2) => (v === null ? '–' : v.toFixed(di
 interface Column {
   label: string
   sort?: SkaterSort
+  description?: string
   render: (row: SkaterSeason) => string | number
 }
 
@@ -20,13 +22,49 @@ const COLUMNS: Column[] = [
   { label: 'G', sort: 'goals', render: (r) => r.goals },
   { label: 'A', sort: 'assists', render: (r) => r.assists },
   { label: 'P', sort: 'points', render: (r) => r.points },
-  { label: 'ixG', sort: 'ixg', render: (r) => dec(r.ixg, 1) },
-  { label: 'G−xG', sort: 'goals_above_xg', render: (r) => dec(r.goals_above_xg, 1) },
-  { label: 'P/60', sort: 'points_per60', render: (r) => dec(r.points_per60) },
-  { label: 'CF%', sort: 'cf_pct_5v5', render: (r) => pct(r.cf_pct_5v5) },
-  { label: 'xGF%', sort: 'xgf_pct_5v5', render: (r) => pct(r.xgf_pct_5v5) },
-  { label: 'xGF% rel', sort: 'xgf_pct_rel_5v5', render: (r) => signed(r.xgf_pct_rel_5v5) },
+  {
+    label: 'ixG',
+    sort: 'ixg',
+    description:
+      "Individual expected goals: the summed xG of the player's own unblocked shots (all situations). Measures how many quality chances he generates.",
+    render: (r) => dec(r.ixg, 1),
+  },
+  {
+    label: 'G-xG',
+    sort: 'goals_above_xg',
+    description:
+      'Goals minus ixG. Positive means he scored more than his chances predicted. Mostly noise over small samples; finishing skill takes seasons to show.',
+    render: (r) => dec(r.goals_above_xg, 1),
+  },
+  {
+    label: 'P/60',
+    sort: 'points_per60',
+    description: 'Points per 60 minutes of total ice time. Compares players fairly regardless of how much they play.',
+    render: (r) => dec(r.points_per60),
+  },
+  {
+    label: 'CF%',
+    sort: 'cf_pct_5v5',
+    description:
+      "Corsi For %: his team's share of all 5v5 shot attempts (on goal, missed, blocked) while he's on the ice. A proxy for possession; 50% is even.",
+    render: (r) => pct(r.cf_pct_5v5),
+  },
+  {
+    label: 'xGF%',
+    sort: 'xgf_pct_5v5',
+    description:
+      "Expected goals share at 5v5 while he's on the ice. Like CF% but weights each shot by its quality, so it measures how dangerous the chances are, not just how many.",
+    render: (r) => pct(r.xgf_pct_5v5),
+  },
+  {
+    label: 'xGF% rel',
+    sort: 'xgf_pct_rel_5v5',
+    description:
+      "On-ice xGF% minus his team's xGF% with him off the ice (in games he played). Positive means his team is better with him out there. Removes most of the team-quality effect.",
+    render: (r) => signed(r.xgf_pct_rel_5v5),
+  },
 ]
+
 
 export default function SkaterLeaderboard() {
   const [position, setPosition] = useState<Position>(undefined)
@@ -84,20 +122,24 @@ export default function SkaterLeaderboard() {
                 <th className="py-2 pr-4">#</th>
                 <th className="py-2 pr-4">Player</th>
                 <th className="py-2 pr-4">Team</th>
-                {COLUMNS.map((c) => (
-                  <th key={c.label} className="py-2 pr-4 text-right">
-                    {c.sort ? (
-                      <button
-                        className={c.sort === sort ? 'font-bold text-black' : 'hover:text-black'}
-                        onClick={() => setSort(c.sort!)}
-                      >
-                        {c.label}
-                      </button>
-                    ) : (
-                      c.label
-                    )}
-                  </th>
-                ))}
+                {COLUMNS.map((c) => {
+                const label = c.sort ? (
+                    <button
+                    className={c.sort === sort ? 'font-bold text-black' : 'hover:text-black'}
+                    onClick={() => setSort(c.sort!)}
+                    >
+                    {c.label}
+                    </button>
+                ) : (
+                    c.label
+                )
+
+                return (
+                    <th key={c.label} className="py-2 pr-4 text-right">
+                    {c.description ? <Tooltip text={c.description}>{label}</Tooltip> : label}
+                    </th>
+                )
+                })}
               </tr>
             </thead>
             <tbody>
