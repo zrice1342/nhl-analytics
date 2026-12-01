@@ -177,4 +177,13 @@ models:
           - accepted_values:
               arguments:
                 values: ['F', 'D']
+  - name: fct_situation_segments
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, period, start_seconds]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "duration_seconds > 0"
+
 

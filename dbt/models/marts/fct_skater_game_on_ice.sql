@@ -52,6 +52,23 @@ team_5v5 as (
         sum(xg)  filter (where not is_for)  as team_xga
     from team_events
     group by 1, 2
+),
+
+toi_5v5 as (
+    -- overlap of each shift with each 5v5 segment
+    select
+        sh.game_id,
+        sh.player_id,
+        sum(least(sh.end_seconds, seg.end_seconds)
+            - greatest(sh.start_seconds, seg.start_seconds))   as toi_5v5_seconds
+    from {{ ref('stg_shifts') }} sh
+    join {{ ref('fct_situation_segments') }} seg
+        on  seg.game_id = sh.game_id
+        and seg.period  = sh.period
+        and seg.is_5v5
+        and seg.start_seconds < sh.end_seconds
+        and sh.start_seconds  < seg.end_seconds
+    group by 1, 2
 )
 
 select
@@ -73,9 +90,13 @@ select
     coalesce(t.team_cf, 0)      as team_cf_5v5,
     coalesce(t.team_ca, 0)      as team_ca_5v5,
     coalesce(t.team_xgf, 0)     as team_xgf_5v5,
-    coalesce(t.team_xga, 0)     as team_xga_5v5
+    coalesce(t.team_xga, 0)     as team_xga_5v5,
+    coalesce(toi.toi_5v5_seconds, 0)   as toi_5v5_seconds
 from {{ ref('fct_skater_game_stats') }} sk
 left join agg a
     on a.game_id = sk.game_id and a.player_id = sk.player_id
 left join team_5v5 t
     on t.game_id = sk.game_id and t.team_id = sk.team_id
+left join toi_5v5 toi
+    on toi.game_id = sk.game_id and toi.player_id = sk.player_id
+
