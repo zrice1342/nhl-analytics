@@ -6,3 +6,5 @@ sources:
     tables:
       - name: score
       - name: boxscore
+      - name: play_by_play
+      - name: shifts

@@ -9,15 +9,15 @@ models:
           - not_null
 
   - name: base_boxscore_team_sides
-    data_tests:                                        
-      - dbt_utils.unique_combination_of_columns:       
-          arguments:                                   
-            combination_of_columns: [game_id, is_home] 
+    data_tests:                                        # NEW
+      - dbt_utils.unique_combination_of_columns:       # NEW
+          arguments:                                   # NEW
+            combination_of_columns: [game_id, is_home] # NEW
     columns:
       - name: game_id
         data_tests:
           - not_null
-          - dbt_utils.at_least_one                     
+          - dbt_utils.at_least_one                     # NEW
       - name: team_id
         data_tests:
           - not_null
@@ -47,15 +47,15 @@ models:
                 values: ['REG', 'OT', 'SO']
 
   - name: stg_skater_game_stats
-    data_tests:                                        
-      - dbt_utils.unique_combination_of_columns:       
-          arguments:                                   
-            combination_of_columns: [game_id, player_id] 
+    data_tests:                                        # NEW
+      - dbt_utils.unique_combination_of_columns:       # NEW
+          arguments:                                   # NEW
+            combination_of_columns: [game_id, player_id] # NEW
     columns:
       - name: player_id
         data_tests:
           - not_null
-          - dbt_utils.at_least_one                     
+          - dbt_utils.at_least_one                     # NEW
       - name: game_id
         data_tests:
           - not_null
@@ -70,15 +70,15 @@ models:
                 values: ['C', 'L', 'R', 'D']
 
   - name: stg_goalie_game_stats
-    data_tests:                                        
-      - dbt_utils.unique_combination_of_columns:       
-          arguments:                                   
-            combination_of_columns: [game_id, player_id] 
+    data_tests:                                        # NEW
+      - dbt_utils.unique_combination_of_columns:       # NEW
+          arguments:                                   # NEW
+            combination_of_columns: [game_id, player_id] # NEW
     columns:
       - name: player_id
         data_tests:
           - not_null
-          - dbt_utils.at_least_one                     
+          - dbt_utils.at_least_one                     # NEW
       - name: game_id
         data_tests:
           - not_null
@@ -93,15 +93,15 @@ models:
                 values: ['W', 'L', 'O']
 
   - name: stg_goals
-    data_tests:                                        
-      - dbt_utils.unique_combination_of_columns:       
-          arguments:                                   
-            combination_of_columns: [game_id, goal_number] 
+    data_tests:                                        # NEW
+      - dbt_utils.unique_combination_of_columns:       # NEW
+          arguments:                                   # NEW
+            combination_of_columns: [game_id, goal_number] # NEW
     columns:
       - name: game_id
         data_tests:
           - not_null
-          - dbt_utils.at_least_one                     
+          - dbt_utils.at_least_one                     # NEW
           - relationships:
               arguments:
                 to: ref('stg_games')
@@ -122,3 +122,30 @@ models:
           - accepted_values:
               arguments:
                 values: ['REG', 'OT', 'SO']
+
+  - name: stg_shifts
+    columns:
+      - name: shift_id
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: game_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_games')
+                field: game_id
+      - name: player_id
+        data_tests:
+          - not_null
+      - name: duration_seconds
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 1200
+              config:
+                severity: warn
+
