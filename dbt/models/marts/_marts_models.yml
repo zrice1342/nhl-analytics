@@ -34,3 +34,53 @@ models:
           - accepted_values:
               arguments:
                 values: ['W', 'L', 'OTL']
+
+  - name: dim_players
+    columns:
+      - name: player_id
+        data_tests:
+          - unique
+          - not_null
+          - dbt_utils.at_least_one
+      - name: current_team_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+
+  - name: fct_skater_game_stats
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, player_id]
+    columns:
+      - name: player_id
+        data_tests:
+          - not_null
+          - dbt_utils.at_least_one
+          - relationships:
+              arguments:
+                to: ref('dim_players')
+                field: player_id
+
+  - name: fct_goalie_game_stats
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, player_id]
+    columns:
+      - name: player_id
+        data_tests:
+          - not_null
+          - dbt_utils.at_least_one
+          - relationships:
+              arguments:
+                to: ref('dim_players')
+                field: player_id
+      - name: save_pct
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
