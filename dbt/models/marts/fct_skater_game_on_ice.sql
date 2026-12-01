@@ -77,6 +77,7 @@ select
     sk.team_id,
     sk.game_date,
     sk.season,
+    sk.game_type,
     sk.position,
     sk.is_forward,
     coalesce(a.cf, 0)           as cf_5v5,

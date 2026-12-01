@@ -192,5 +192,33 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "duration_seconds > 0"
-
-
+  - name: agg_skater_season
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [player_id, season, game_type]
+    columns:
+      - name: cf_pct_5v5
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: xgf_pct_5v5
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+  - name: dim_games
+    columns:
+      - name: game_id
+        data_tests:
+          - unique
+          - not_null
+      - name: home_team_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
