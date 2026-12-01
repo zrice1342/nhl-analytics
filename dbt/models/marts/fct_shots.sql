@@ -1,0 +1,92 @@
+with games as (
+    select game_id, season, game_type, game_date, home_team_id, away_team_id
+    from {{ ref('stg_games') }}
+    where game_type in (2, 3)
+      and game_state = 'OFF'
+),
+
+attempts as (
+    select
+        p.*,
+        g.season,
+        g.game_type,
+        g.game_date,
+        p.event_team_id = g.home_team_id                            as is_home,
+        case when p.event_team_id = g.home_team_id
+             then g.away_team_id else g.home_team_id end            as defending_team_id
+    from {{ ref('stg_plays') }} p
+    join games g on g.game_id = p.game_id
+    where p.event_type in ('goal', 'shot-on-goal', 'missed-shot', 'blocked-shot')
+      and p.period_type <> 'SO'
+),
+
+oriented as (
+    select
+        *,
+        -- flip to shooter's perspective (situation_code is away/home order)
+        case when is_home then home_skaters       else away_skaters       end as shooter_skaters,
+        case when is_home then away_skaters       else home_skaters       end as defender_skaters,
+        case when is_home then home_goalie_in_net else away_goalie_in_net end as shooter_goalie_in_net,
+        case when is_home then away_goalie_in_net else home_goalie_in_net end as defender_goalie_in_net,
+
+        -- true when this shot is already aimed at the +89 net
+        (is_home and home_team_defending_side = 'left')
+            or (not is_home and home_team_defending_side = 'right')       as attacking_right,
+
+        event_type = 'blocked-shot'                                       as is_blocked
+    from attempts
+),
+
+normalized as (
+    select
+        *,
+        case when is_blocked then null
+             when attacking_right then x_coord else -x_coord end          as x_norm,
+        case when is_blocked then null
+             when attacking_right then y_coord else -y_coord end          as y_norm
+    from oriented
+)
+
+select
+    game_id,
+    event_id,
+    season,
+    game_type,
+    game_date,
+    period,
+    period_seconds,
+    event_team_id                                                   as shooting_team_id,
+    defending_team_id,
+    is_home,
+    shooter_player_id,
+    goalie_in_net_id,
+    event_type,
+    shot_type,
+    miss_reason,
+
+    -- outcome flags
+    event_type = 'goal'                                             as is_goal,
+    event_type in ('goal', 'shot-on-goal')                          as is_on_goal,
+    is_blocked,
+    not is_blocked                                                  as is_fenwick,
+
+    -- strength from shooter's perspective
+    shooter_skaters,
+    defender_skaters,
+    shooter_skaters || 'v' || defender_skaters                      as strength_label,
+    case
+        when defender_goalie_in_net = 0          then 'empty_net'
+        when shooter_goalie_in_net = 0           then 'extra_attacker'
+        when shooter_skaters = defender_skaters  then 'even'
+        when shooter_skaters > defender_skaters  then 'pp'
+        else 'sh'
+    end                                                             as strength_state,
+    shooter_skaters = 5 and defender_skaters = 5
+        and shooter_goalie_in_net = 1 and defender_goalie_in_net = 1 as is_5v5,
+
+    -- location (null for blocked shots: coords are the block, not the shot)
+    x_norm,
+    y_norm,
+    sqrt(power(89 - x_norm, 2) + power(y_norm, 2))                  as shot_distance_ft,
+    degrees(atan2(abs(y_norm), 89 - x_norm))                        as shot_angle_deg
+from normalized

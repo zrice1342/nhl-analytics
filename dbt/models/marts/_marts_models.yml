@@ -84,3 +84,40 @@ models:
               arguments:
                 min_value: 0
                 max_value: 1
+  - name: fct_shots
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, event_id]
+    columns:
+      - name: game_id
+        data_tests:
+          - not_null
+          - dbt_utils.at_least_one
+      - name: shooting_team_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: shooter_player_id
+        data_tests:
+          - not_null
+      - name: strength_state
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['even', 'pp', 'sh', 'extra_attacker', 'empty_net']
+      - name: x_norm
+        data_tests:
+          - not_null:
+              config:
+                where: "not is_blocked"
+      - name: shot_distance_ft
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 200
+
