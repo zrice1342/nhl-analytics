@@ -4,7 +4,6 @@ from datetime import date
 import pandas as pd
 import psycopg
 import argparse
-import numpy as np
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
