@@ -1,0 +1,26 @@
+export type SkaterSort =
+  | 'points' | 'goals' | 'assists' | 'ixg' | 'goals_above_xg'
+  | 'points_per60' | 'ixg_per60'
+  | 'cf_pct_5v5' | 'xgf_pct_5v5' | 'cf_pct_rel_5v5' | 'xgf_pct_rel_5v5' | 'xgf_per60_5v5'
+
+export interface SkaterSeason {
+  player_id: number
+  player_name: string
+  position: string
+  teams: string
+  gp: number
+  goals: number
+  assists: number
+  points: number
+  toi_seconds: number
+  toi_5v5_seconds: number | null
+  ixg: number
+  goals_above_xg: number
+  points_per60: number | null
+  ixg_per60: number | null
+  cf_pct_5v5: number | null
+  xgf_pct_5v5: number | null
+  cf_pct_rel_5v5: number | null
+  xgf_pct_rel_5v5: number | null
+  xgf_per60_5v5: number | null
+}
