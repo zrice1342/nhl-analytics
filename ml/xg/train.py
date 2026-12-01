@@ -3,6 +3,8 @@ from datetime import date
 
 import pandas as pd
 import psycopg
+import argparse
+import numpy as np
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
@@ -12,7 +14,8 @@ from sklearn.metrics import log_loss, roc_auc_score
 
 TEST_START = date(2025, 2, 1)
 DATABASE_URL = os.environ["DATABASE_URL"]
-MODEL_VERSION = "lr-v1"
+MODEL_VERSION = "lr-v2"
+
 
 
 
@@ -25,7 +28,8 @@ TRAINING_QUERY = """
         shot_distance_ft,
         shot_angle_deg,
         shot_type,
-        strength_state
+        strength_state,
+        rebound_type
     from analytics_marts.fct_shots
     where is_fenwick
       and strength_state <> 'empty_net'
@@ -41,11 +45,13 @@ def load_shots() -> pd.DataFrame:
 
 
 NUMERIC_FEATURES = ["shot_distance_ft", "shot_angle_deg"]
-CATEGORICAL_FEATURES = ["shot_type", "strength_state"]
+CATEGORICAL_FEATURES = ["shot_type", "strength_state", "rebound_type"]
 
 
 def build_features(df: pd.DataFrame) -> pd.DataFrame:
     X = df[NUMERIC_FEATURES + CATEGORICAL_FEATURES].copy()
+    # shotType is only ever missing on goals, so a separate "unknown"
+    # category would leak the target. Impute the most common type.
     X["shot_type"] = X["shot_type"].fillna("wrist")
     return pd.get_dummies(X, columns=CATEGORICAL_FEATURES, dtype=int)
 
@@ -86,6 +92,11 @@ def write_predictions(df: pd.DataFrame, xg) -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Train and evaluate the xG model.")
+    parser.add_argument("--write", action="store_true",
+                        help="refit on all data and overwrite ml.shot_xg")
+    args = parser.parse_args()
+
     df = load_shots()
     X = build_features(df)
     y = df["is_goal"].astype(int)
@@ -96,7 +107,7 @@ if __name__ == "__main__":
 
     model = train_model(X_train, y_train)
     evaluate(model, X_test, y_test, train_rate=y_train.mean())
-    final_model = train_model(X, y)
-    write_predictions(df, final_model.predict_proba(X)[:, 1])
-
+    if args.write:
+        final_model = train_model(X, y)
+        write_predictions(df, final_model.predict_proba(X)[:, 1])
 

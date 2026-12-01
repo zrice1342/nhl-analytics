@@ -120,6 +120,13 @@ models:
               arguments:
                 min_value: 0
                 max_value: 200
+      - name: rebound_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['none', 'quick', 'rebound', 'second_chance']
+
+
   - name: fct_shots_xg
     data_tests:
       - dbt_utils.unique_combination_of_columns:

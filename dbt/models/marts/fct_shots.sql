@@ -5,6 +5,18 @@ with games as (
       and game_state = 'OFF'
 ),
 
+sequenced as (
+    -- lag over ALL events (before filtering to shots), so "previous event"
+    -- includes faceoffs, hits, stoppages -- not just the previous shot
+    select
+        p.*,
+        p.period_seconds - lag(p.period_seconds) over w     as seconds_since_prev_event,
+        lag(p.event_type)    over w                          as prev_event_type,
+        lag(p.event_team_id) over w                          as prev_event_team_id
+    from {{ ref('stg_plays') }} p
+    window w as (partition by p.game_id, p.period order by p.period_seconds, p.sort_order)
+),
+
 attempts as (
     select
         p.*,
@@ -14,7 +26,7 @@ attempts as (
         p.event_team_id = g.home_team_id                            as is_home,
         case when p.event_team_id = g.home_team_id
              then g.away_team_id else g.home_team_id end            as defending_team_id
-    from {{ ref('stg_plays') }} p
+    from sequenced p
     join games g on g.game_id = p.game_id
     where p.event_type in ('goal', 'shot-on-goal', 'missed-shot', 'blocked-shot')
       and p.period_type <> 'SO'
@@ -69,6 +81,23 @@ select
     event_type in ('goal', 'shot-on-goal')                          as is_on_goal,
     is_blocked,
     not is_blocked                                                  as is_fenwick,
+    -- sequence features
+    seconds_since_prev_event,
+    prev_event_type,
+    case
+        when prev_event_team_id = event_team_id
+         and prev_event_type in ('shot-on-goal', 'missed-shot', 'blocked-shot')
+         and seconds_since_prev_event <= 1                              then 'quick'
+        when prev_event_team_id = event_team_id
+         and prev_event_type = 'shot-on-goal'
+         and seconds_since_prev_event between 2 and 3                   then 'rebound'
+        when prev_event_team_id = event_team_id
+         and prev_event_type in ('missed-shot', 'blocked-shot')
+         and seconds_since_prev_event between 2 and 3                   then 'second_chance'
+        else 'none'
+    end                                                                 as rebound_type,
+
+
 
     -- strength from shooter's perspective
     shooter_skaters,
