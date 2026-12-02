@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
 import type { PlayerGame } from '../api/types'
 import Tooltip from './Tooltip'
+import PlayerXgfChart from './PlayerXgfChart'
 
 const toi = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const share = (forValue: number, againstValue: number) =>
@@ -47,6 +48,7 @@ export default function PlayerGameLog({ playerId }: { playerId: number }) {
   return (
     <section>
       <h2 className="mb-2 text-lg font-semibold">Game log</h2>
+           <PlayerXgfChart games={games} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
