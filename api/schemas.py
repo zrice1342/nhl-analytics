@@ -92,6 +92,21 @@ class PlayerGame(BaseModel):
     xga_5v5: float
     toi_5v5_seconds: int
 
+class PlayerShot(BaseModel):
+    game_id: int
+    event_id: int
+    game_date: date
+    period: int
+    period_seconds: int
+    event_type: str
+    is_goal: bool
+    shot_type: str | None
+    strength_state: str
+    shot_zone: str
+    x_norm: int
+    y_norm: int
+    xg: float
+
     
 
 SkaterSort = Literal[

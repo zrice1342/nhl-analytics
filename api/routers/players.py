@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from api.db import pool
-from api.schemas import Player, PlayerGame
+from api.schemas import Player, PlayerGame, PlayerShot
 
 
 router = APIRouter(prefix="/players", tags=["players"])
@@ -71,4 +71,41 @@ def list_player_games(player_id: int) -> list[PlayerGame]:
         order by s.game_date, s.game_id
             """,
             (player_id,),
+        ).fetchall()
+
+
+@router.get("/{player_id}/shots")
+def list_player_shots(player_id: int, season: int = 20242025, game_type: int = 2) -> list[PlayerShot]:
+    with pool.connection() as conn:
+        exists = conn.execute(
+            "select 1 from analytics_marts.dim_players where player_id = %s",
+            (player_id,),
+        ).fetchone()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        return conn.execute(
+            """
+        select
+            game_id,
+            event_id,
+            game_date,
+            period,
+            period_seconds,
+            event_type,
+            is_goal,
+            shot_type,
+            strength_state,
+            shot_zone,
+            x_norm,
+            y_norm,
+            xg
+        from analytics_marts.fct_shots_xg
+        where shooter_player_id = %s
+        and season = %s
+        and game_type = %s
+        and is_fenwick
+        order by game_date, game_id, period, period_seconds
+            """,
+                        (player_id, season, game_type),
         ).fetchall()

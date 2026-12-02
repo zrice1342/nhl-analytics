@@ -86,3 +86,23 @@ def test_player_games_are_consistent(client):
 
 def test_player_games_unknown_player_is_404(client):
     assert client.get("/players/1/games").status_code == 404
+
+ZONES = {
+    'low_slot', 'high_slot', 'left_circle', 'right_circle',
+    'left_point', 'center_point', 'right_point', 'behind_net', 'outside_oz',
+}
+
+# /games has no season filter, so this holds only while the data is one season
+def test_player_shots_are_consistent(client):
+    r = client.get("/players/8478402/shots")
+    assert r.status_code == 200
+    shots = r.json()
+    assert shots, "expected at least one shot"
+    assert all(s["shot_zone"] in ZONES for s in shots)
+    shot_goals = sum(s["is_goal"] for s in shots)
+    games = client.get("/players/8478402/games").json()
+    assert shot_goals == sum(g["goals"] for g in games)
+    assert all(0 <= s["xg"] <= 1 for s in shots)
+
+def test_player_shots_unknown_player_is_404(client):
+    assert client.get("/players/1/shots").status_code == 404
