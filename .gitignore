@@ -4,3 +4,4 @@ raw/
 *.duckdb
 .env
 .user.yml
+raw_*.json

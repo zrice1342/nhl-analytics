@@ -39,6 +39,13 @@ def read_pair(data_path: Path) -> tuple[dict, dict]:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     return payload, meta
 
+def existing_keys(conn: psycopg.Connection, table: str, key_column: str) -> set[tuple]:
+    query = sql.SQL("select {key}, fetched_at from {table}").format(
+        key=sql.Identifier(key_column),
+        table=sql.Identifier("raw", table),
+    )
+    return set(conn.execute(query).fetchall())
+
 
 def load_dir(
     conn: psycopg.Connection,
@@ -51,9 +58,14 @@ def load_dir(
         key=sql.Identifier(key_column),
     )
     inserted = skipped = failed = 0
+    seen = existing_keys(conn, table, key_column)
 
     for path in data_files(RAW / table):                        
         try:
+            meta = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
+            if (parse_key(path.stem), datetime.fromisoformat(meta["fetched_at"])) in seen:
+                skipped += 1
+                continue
             payload, meta = read_pair(path)
             with conn.transaction():
                 cur = conn.execute(
@@ -79,15 +91,15 @@ def load_dir(
 
 
 def main() -> None:
-
     with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
         for table, key_column, parse_key in SOURCES:
             load_dir(conn, table, key_column, parse_key)
-        row = conn.execute(
-            "select (select count(*) from raw.score), (select count(*) from raw.boxscore)"
-        ).fetchone()
-        print(f"raw.score rows: {row[0]}, raw.boxscore rows: {row[1]}")
 
+        for table, _, _ in SOURCES:
+            count = conn.execute(
+                sql.SQL("select count(*) from raw.{}").format(sql.Identifier(table))
+            ).fetchone()[0]
+            print(f"raw.{table}: {count} rows")
 
 if __name__ == "__main__":
     main()
