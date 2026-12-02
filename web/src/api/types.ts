@@ -55,3 +55,23 @@ export interface PlayerGame {
   xga_5v5: number
   toi_5v5_seconds: number
 }
+
+export type ShotZone =
+  | 'low_slot' | 'high_slot' | 'left_circle' | 'right_circle'
+  | 'left_point' | 'center_point' | 'right_point' | 'behind_net' | 'outside_oz'
+
+export interface PlayerShot {
+  game_id: number
+  event_id: number
+  game_date: string
+  period: number
+  period_seconds: number
+  event_type: string
+  is_goal: boolean
+  shot_type: string | null
+  strength_state: string
+  shot_zone: ShotZone
+  x_norm: number
+  y_norm: number
+  xg: number
+}

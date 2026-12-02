@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ApiError, getJson } from '../api/client'
 import type { Player } from '../api/types'
 import PlayerGameLog from '../components/PlayerGameLog'
+import PlayerShotMap from '../components/PlayerShotMap'
 
 export default function PlayerPage() {
   const { playerId } = useParams()
@@ -34,6 +35,7 @@ export default function PlayerPage() {
         {player.position} · {player.current_team_abbrev} · {player.first_game_date} to {player.last_game_date}
       </p>
     </header>
+    <PlayerShotMap playerId={id} />
     <PlayerGameLog playerId={id} />
     </>
   )
