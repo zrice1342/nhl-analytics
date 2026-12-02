@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
 
 from api.db import pool
-from api.schemas import Player
+from api.schemas import Player, PlayerGame
+
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -31,3 +32,43 @@ def get_player(player_id: int) -> Player:
     if row is None:
         raise HTTPException(status_code=404, detail="Player not found")
     return row
+
+@router.get("/{player_id}/games")
+def list_player_games(player_id: int) -> list[PlayerGame]:
+    with pool.connection() as conn:
+        exists = conn.execute(
+            "select 1 from analytics_marts.dim_players where player_id = %s",
+            (player_id,),
+        ).fetchone()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        return conn.execute(
+            """
+        select
+            s.game_id,
+            s.game_date,
+            t.abbrev            as team_abbrev,
+            opp.abbrev          as opponent_abbrev,
+            s.is_home,
+            s.team_result,
+            s.goals,
+            s.assists,
+            s.points,
+            s.shots_on_goal,
+            s.toi_seconds,
+            o.cf_5v5,
+            o.ca_5v5,
+            o.xgf_5v5,
+            o.xga_5v5,
+            o.toi_5v5_seconds
+        from analytics_marts.fct_skater_game_stats s
+        join analytics_marts.fct_skater_game_on_ice o
+            on o.game_id = s.game_id and o.player_id = s.player_id
+        join analytics_marts.dim_teams t   on t.team_id   = s.team_id
+        join analytics_marts.dim_teams opp on opp.team_id = s.opponent_team_id
+        where s.player_id = %s
+        order by s.game_date, s.game_id
+            """,
+            (player_id,),
+        ).fetchall()

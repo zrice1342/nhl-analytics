@@ -74,6 +74,26 @@ class SkaterSeason(BaseModel):
     xgf_per60_5v5: float | None
 
 
+class PlayerGame(BaseModel):
+    game_id: int
+    game_date: date
+    team_abbrev: str
+    opponent_abbrev: str
+    is_home: bool
+    team_result: str
+    goals: int
+    assists: int
+    points: int
+    shots_on_goal: int
+    toi_seconds: int
+    cf_5v5: int
+    ca_5v5: int
+    xgf_5v5: float
+    xga_5v5: float
+    toi_5v5_seconds: int
+
+    
+
 SkaterSort = Literal[
     "points", "goals", "assists", "ixg", "goals_above_xg",
     "points_per60", "ixg_per60",

@@ -74,3 +74,15 @@ def test_cors_allows_dev_origin(client):
 def test_cors_rejects_other_origins(client):
     r = client.get("/health", headers={"Origin": "http://evil.example"})
     assert "access-control-allow-origin" not in r.headers
+
+def test_player_games_are_consistent(client):
+    r = client.get("/players/8478402/games")
+    assert r.status_code == 200
+    games = r.json()
+    assert games, "expected at least one game"
+    assert all(g["points"] == g["goals"] + g["assists"] for g in games)
+    dates = [g["game_date"] for g in games]
+    assert dates == sorted(dates)
+
+def test_player_games_unknown_player_is_404(client):
+    assert client.get("/players/1/games").status_code == 404
