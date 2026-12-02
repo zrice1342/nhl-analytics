@@ -36,3 +36,22 @@ export interface Player {
   first_game_date: string
   last_game_date: string
 }
+
+export interface PlayerGame {
+  game_id: number
+  game_date: string
+  team_abbrev: string
+  opponent_abbrev: string
+  is_home: boolean
+  team_result: 'W' | 'L' | 'OTL'
+  goals: number
+  assists: number
+  points: number
+  shots_on_goal: number
+  toi_seconds: number
+  cf_5v5: number
+  ca_5v5: number
+  xgf_5v5: number
+  xga_5v5: number
+  toi_5v5_seconds: number
+}
