@@ -222,3 +222,12 @@ models:
               arguments:
                 to: ref('dim_teams')
                 field: team_id
+      - name: shot_zone
+        data_tests:
+          - not_null:
+              config:
+                where: "not is_blocked"
+          - accepted_values:
+              arguments:
+                values: ['low_slot', 'high_slot', 'left_circle', 'right_circle', 'left_point', 'center_point', 'right_point', 'behind_net', 'outside_oz']
+

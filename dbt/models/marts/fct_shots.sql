@@ -117,5 +117,21 @@ select
     x_norm,
     y_norm,
     sqrt(power(89 - x_norm, 2) + power(y_norm, 2))                  as shot_distance_ft,
-    degrees(atan2(abs(y_norm), 89 - x_norm))                        as shot_angle_deg
+    degrees(atan2(abs(y_norm), 89 - x_norm))                        as shot_angle_deg,
+
+    -- zone from shooter's view; y > 0 is shooter's left (validated: Ovechkin's
+    -- one-timer side). Null for blocked shots, which have no shot location.
+    case
+        when x_norm is null              then null
+        when x_norm < 25                 then 'outside_oz'
+        when x_norm > 89                 then 'behind_net'
+        when x_norm >= 69 and abs(y_norm) <= 9 then 'low_slot'
+        when x_norm >= 54 and abs(y_norm) <= 9 then 'high_slot'
+        when x_norm >= 54 and y_norm > 0 then 'left_circle'
+        when x_norm >= 54                then 'right_circle'
+        when y_norm > 9                  then 'left_point'
+        when y_norm < -9                 then 'right_point'
+        else 'center_point'
+
+    end                                                             as shot_zone
 from normalized
