@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { PlayerGame } from '../api/types'
+import type { GameType, PlayerGame } from '../api/types'
 import Tooltip from './Tooltip'
 import PlayerXgfChart from './PlayerXgfChart'
 
@@ -37,15 +37,18 @@ const COLUMNS: Column[] = [
 ]
 
 
-export default function PlayerGameLog({ playerId }: { playerId: number }) {
+export default function PlayerGameLog({ playerId, gameType }: { playerId: number; gameType: GameType }) {
   const { data: games, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'games'],
-    queryFn: ({ signal }) => getJson<PlayerGame[]>(`/players/${playerId}/games`, {}, signal),
+    queryKey: ['player', playerId, 'games', gameType],
+    queryFn: ({ signal }) =>
+      getJson<PlayerGame[]>(`/players/${playerId}/games`, { game_type: gameType }, signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load games: {error.message}</p>
   if (isPending) return <p className="text-gray-500">Loading games…</p>
-  if (games.length === 0) return <p className="text-gray-500">No skater games.</p>
+  if (games.length === 0) {
+    return <p className="text-gray-500">{gameType === 3 ? 'No playoff games.' : 'No skater games.'}</p>
+  }
 
   return (
     <section>

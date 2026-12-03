@@ -2,6 +2,7 @@ export type SkaterSort =
   | 'points' | 'goals' | 'assists' | 'ixg' | 'goals_above_xg'
   | 'points_per60' | 'ixg_per60'
   | 'cf_pct_5v5' | 'xgf_pct_5v5' | 'cf_pct_rel_5v5' | 'xgf_pct_rel_5v5' | 'xgf_per60_5v5'
+export type GameType = 2 | 3
 
 export interface SkaterSeason {
   player_id: number

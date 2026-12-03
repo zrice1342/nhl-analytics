@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { PlayerShot, ShotZone } from '../api/types' 
+import type { GameType, PlayerShot, ShotZone } from '../api/types' 
 import { useId } from 'react'
 
 const toScreenX = (y: number) => -y
 const toScreenY = (x: number) => 100 - x
+
 
 // half-rink outline: side boards, 28 ft corner radius, end boards
 const BOARDS = 'M -42.5 75 L -42.5 28 A 28 28 0 0 1 -14.5 0 L 14.5 0 A 28 28 0 0 1 42.5 28 L 42.5 75 Z'
@@ -53,11 +54,12 @@ function Rink() {
   )
 }
 
-export default function PlayerShotMap({ playerId }: { playerId: number }) {
+export default function PlayerShotMap({ playerId, gameType }: { playerId: number; gameType: GameType }) {
   const clipId = useId()
   const { data: shots, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'shots'],
-    queryFn: ({ signal }) => getJson<PlayerShot[]>(`/players/${playerId}/shots`, {}, signal),
+    queryKey: ['player', playerId, 'shots', gameType],
+    queryFn: ({ signal }) =>
+      getJson<PlayerShot[]>(`/players/${playerId}/shots`, { game_type: gameType }, signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load shots: {error.message}</p>

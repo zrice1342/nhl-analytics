@@ -4,6 +4,8 @@ import { getJson } from '../api/client'
 import type { SkaterSeason, SkaterSort } from '../api/types'
 import { Link } from 'react-router'
 import Tooltip from './Tooltip'
+import { useGameType } from '../hooks/useGameType'
+import GameTypeToggle from './GameTypeToggle'
 
 type Position = 'F' | 'D' | undefined
 
@@ -68,16 +70,17 @@ const COLUMNS: Column[] = [
 
 
 export default function SkaterLeaderboard() {
+  const [gameType, setGameType] = useGameType()
   const [position, setPosition] = useState<Position>(undefined)
   const [sort, setSort] = useState<SkaterSort>('points')
   const [minToi, setMinToi] = useState(0)
 
   const { data, error, isPending, isFetching } = useQuery({
-    queryKey: ['leaderboard', 'skaters', { position, sort, minToi }],
+    queryKey: ['leaderboard', 'skaters', { gameType, position, sort, minToi }],
     queryFn: ({ signal }) =>
       getJson<SkaterSeason[]>(
         '/leaderboards/skaters',
-        { position, sort, min_toi_5v5_minutes: minToi, limit: 50 },
+        { game_type: gameType, position, sort, min_toi_5v5_minutes: minToi, limit: 50 },
         signal,
       ),
     placeholderData: keepPreviousData,
@@ -86,6 +89,7 @@ export default function SkaterLeaderboard() {
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
+        <GameTypeToggle value={gameType} onChange={setGameType} />
         <label className="flex items-center gap-2">
           Position
           <select

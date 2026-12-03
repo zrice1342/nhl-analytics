@@ -4,17 +4,20 @@ import { ApiError, getJson } from '../api/client'
 import type { Player } from '../api/types'
 import PlayerGameLog from '../components/PlayerGameLog'
 import PlayerShotMap from '../components/PlayerShotMap'
+import { useGameType } from '../hooks/useGameType'
+import GameTypeToggle from '../components/GameTypeToggle'
 
 export default function PlayerPage() {
   const { playerId } = useParams()
   const id = Number(playerId)
   const validId = Number.isInteger(id) && id > 0
-
+  const [gameType, setGameType] = useGameType()
   const { data: player, error, isPending } = useQuery({
     queryKey: ['player', id],
     queryFn: ({ signal }) => getJson<Player>(`/players/${id}`, {}, signal),
     enabled: validId,
   })
+
 
   if (!validId || (error instanceof ApiError && error.status === 404)) {
     return <p className="text-gray-500">Player not found.</p>
@@ -35,8 +38,11 @@ export default function PlayerPage() {
         {player.position} · {player.current_team_abbrev} · {player.first_game_date} to {player.last_game_date}
       </p>
     </header>
-    <PlayerShotMap playerId={id} />
-    <PlayerGameLog playerId={id} />
+    <div className="mb-4">
+      <GameTypeToggle value={gameType} onChange={setGameType} />
+    </div>
+    <PlayerShotMap playerId={id} gameType={gameType} />
+    <PlayerGameLog playerId={id} gameType={gameType} />
     </>
   )
 }
