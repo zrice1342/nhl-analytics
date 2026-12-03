@@ -3,7 +3,6 @@ from fastapi import APIRouter, HTTPException
 from api.db import pool
 from api.schemas import Player, PlayerGame, PlayerShot
 
-
 router = APIRouter(prefix="/players", tags=["players"])
 
 
@@ -32,6 +31,7 @@ def get_player(player_id: int) -> Player:
     if row is None:
         raise HTTPException(status_code=404, detail="Player not found")
     return row
+
 
 @router.get("/{player_id}/games")
 def list_player_games(player_id: int) -> list[PlayerGame]:
@@ -75,7 +75,9 @@ def list_player_games(player_id: int) -> list[PlayerGame]:
 
 
 @router.get("/{player_id}/shots")
-def list_player_shots(player_id: int, season: int = 20242025, game_type: int = 2) -> list[PlayerShot]:
+def list_player_shots(
+    player_id: int, season: int = 20242025, game_type: int = 2
+) -> list[PlayerShot]:
     with pool.connection() as conn:
         exists = conn.execute(
             "select 1 from analytics_marts.dim_players where player_id = %s",
@@ -107,5 +109,5 @@ def list_player_shots(player_id: int, season: int = 20242025, game_type: int = 2
         and is_fenwick
         order by game_date, game_id, period, period_seconds
             """,
-                        (player_id, season, game_type),
+            (player_id, season, game_type),
         ).fetchall()

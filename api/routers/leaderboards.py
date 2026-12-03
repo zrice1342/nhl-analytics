@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from psycopg import sql
@@ -14,9 +14,9 @@ def skater_leaderboard(
     season: int = 20242025,
     game_type: int = 2,
     position: Literal["F", "D"] | None = None,
-    min_toi_5v5_minutes: int = Query(0, ge=0),
+    min_toi_5v5_minutes: Annotated[int, Query(ge=0)] = 0,
     sort: SkaterSort = "points",
-    limit: int = Query(50, ge=1, le=200),
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[SkaterSeason]:
     conditions = [
         sql.SQL("season = %s"),

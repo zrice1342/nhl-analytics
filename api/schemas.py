@@ -1,4 +1,5 @@
 """Response models: the JSON contract between the API and the frontend."""
+
 from datetime import date
 from typing import Literal
 
@@ -92,6 +93,7 @@ class PlayerGame(BaseModel):
     xga_5v5: float
     toi_5v5_seconds: int
 
+
 class PlayerShot(BaseModel):
     game_id: int
     event_id: int
@@ -107,10 +109,18 @@ class PlayerShot(BaseModel):
     y_norm: int
     xg: float
 
-    
 
 SkaterSort = Literal[
-    "points", "goals", "assists", "ixg", "goals_above_xg",
-    "points_per60", "ixg_per60",
-    "cf_pct_5v5", "xgf_pct_5v5", "cf_pct_rel_5v5", "xgf_pct_rel_5v5", "xgf_per60_5v5",
+    "points",
+    "goals",
+    "assists",
+    "ixg",
+    "goals_above_xg",
+    "points_per60",
+    "ixg_per60",
+    "cf_pct_5v5",
+    "xgf_pct_5v5",
+    "cf_pct_rel_5v5",
+    "xgf_pct_rel_5v5",
+    "xgf_per60_5v5",
 ]

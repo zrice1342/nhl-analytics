@@ -75,6 +75,7 @@ def test_cors_rejects_other_origins(client):
     r = client.get("/health", headers={"Origin": "http://evil.example"})
     assert "access-control-allow-origin" not in r.headers
 
+
 def test_player_games_are_consistent(client):
     r = client.get("/players/8478402/games")
     assert r.status_code == 200
@@ -84,13 +85,23 @@ def test_player_games_are_consistent(client):
     dates = [g["game_date"] for g in games]
     assert dates == sorted(dates)
 
+
 def test_player_games_unknown_player_is_404(client):
     assert client.get("/players/1/games").status_code == 404
 
+
 ZONES = {
-    'low_slot', 'high_slot', 'left_circle', 'right_circle',
-    'left_point', 'center_point', 'right_point', 'behind_net', 'outside_oz',
+    "low_slot",
+    "high_slot",
+    "left_circle",
+    "right_circle",
+    "left_point",
+    "center_point",
+    "right_point",
+    "behind_net",
+    "outside_oz",
 }
+
 
 # /games has no season filter, so this holds only while the data is one season
 def test_player_shots_are_consistent(client):
@@ -103,6 +114,7 @@ def test_player_shots_are_consistent(client):
     games = client.get("/players/8478402/games").json()
     assert shot_goals == sum(g["goals"] for g in games)
     assert all(0 <= s["xg"] <= 1 for s in shots)
+
 
 def test_player_shots_unknown_player_is_404(client):
     assert client.get("/players/1/shots").status_code == 404

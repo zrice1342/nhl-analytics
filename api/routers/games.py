@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from psycopg import sql
@@ -11,9 +12,9 @@ router = APIRouter(prefix="/games", tags=["games"])
 
 @router.get("")
 def list_games(
-    game_date: date | None = Query(None, alias="date"),
+    game_date: Annotated[date | None, Query(alias="date")] = None,
     team: str | None = None,
-    limit: int = Query(50, ge=1, le=200),
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[Game]:
     conditions = [sql.SQL("true")]
     params: list = []

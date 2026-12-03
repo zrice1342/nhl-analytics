@@ -1,12 +1,13 @@
 import json
 import os
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
+
 import psycopg
 from dotenv import load_dotenv
-from psycopg.types.json import Jsonb
-from collections.abc import Callable
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
 load_dotenv()
 
@@ -22,7 +23,7 @@ SOURCES = [
     ("score", "score_date", date.fromisoformat),
     ("boxscore", "game_id", int),
     ("play_by_play", "game_id", int),
-    ("shifts", "game_id", int)
+    ("shifts", "game_id", int),
 ]
 
 
@@ -39,6 +40,7 @@ def read_pair(data_path: Path) -> tuple[dict, dict]:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     return payload, meta
 
+
 def existing_keys(conn: psycopg.Connection, table: str, key_column: str) -> set[tuple]:
     query = sql.SQL("select {key}, fetched_at from {table}").format(
         key=sql.Identifier(key_column),
@@ -51,19 +53,23 @@ def load_dir(
     conn: psycopg.Connection,
     table: str,
     key_column: str,
-    parse_key: Callable[[str], date | int],) -> None:
+    parse_key: Callable[[str], date | int],
+) -> None:
 
-    query = INSERT.format(                                       
+    query = INSERT.format(
         table=sql.Identifier("raw", table),
         key=sql.Identifier(key_column),
     )
     inserted = skipped = failed = 0
     seen = existing_keys(conn, table, key_column)
 
-    for path in data_files(RAW / table):                        
+    for path in data_files(RAW / table):
         try:
             meta = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
-            if (parse_key(path.stem), datetime.fromisoformat(meta["fetched_at"])) in seen:
+            if (
+                parse_key(path.stem),
+                datetime.fromisoformat(meta["fetched_at"]),
+            ) in seen:
                 skipped += 1
                 continue
             payload, meta = read_pair(path)
@@ -71,7 +77,7 @@ def load_dir(
                 cur = conn.execute(
                     query,
                     (
-                        parse_key(path.stem),                    
+                        parse_key(path.stem),
                         Jsonb(payload),
                         meta["url"],
                         meta["status"],
@@ -83,7 +89,7 @@ def load_dir(
                 inserted += 1
             else:
                 skipped += 1
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one bad file must not abort the load; logged and counted
             failed += 1
             print(f"FAIL {path.name}: {type(e).__name__}: {e}")
 
@@ -100,6 +106,7 @@ def main() -> None:
                 sql.SQL("select count(*) from raw.{}").format(sql.Identifier(table))
             ).fetchone()[0]
             print(f"raw.{table}: {count} rows")
+
 
 if __name__ == "__main__":
     main()

@@ -1,21 +1,17 @@
+import argparse
 import os
 from datetime import date
 
 import pandas as pd
 import psycopg
-import argparse
-
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import log_loss, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import log_loss, roc_auc_score
-
 
 TEST_START = date(2025, 2, 1)
 DATABASE_URL = os.environ["DATABASE_URL"]
 MODEL_VERSION = "lr-v2"
-
-
 
 
 TRAINING_QUERY = """
@@ -63,6 +59,7 @@ def train_model(X_train: pd.DataFrame, y_train: pd.Series):
     model.fit(X_train, y_train)
     return model
 
+
 def evaluate(model, X_test: pd.DataFrame, y_test: pd.Series, train_rate: float) -> None:
     xg = model.predict_proba(X_test)[:, 1]
     baseline = [train_rate] * len(y_test)
@@ -75,25 +72,28 @@ def evaluate(model, X_test: pd.DataFrame, y_test: pd.Series, train_rate: float) 
     calib = pd.DataFrame({"xg": xg, "goal": y_test.values}).groupby(bins, observed=True).mean()
     print(calib.round(3))
 
+
 def write_predictions(df: pd.DataFrame, xg) -> None:
     rows = zip(df["game_id"].tolist(), df["event_id"].tolist(), xg.tolist())
 
-    with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
-        with conn.transaction():
-            conn.execute("truncate ml.shot_xg")
-            with conn.cursor().copy(
-                "copy ml.shot_xg (game_id, event_id, xg, model_version) from stdin"
-            ) as copy:
-                for game_id, event_id, p in rows:
-                    copy.write_row((game_id, event_id, p, MODEL_VERSION))
+    with psycopg.connect(DATABASE_URL, autocommit=True) as conn, conn.transaction():
+        conn.execute("truncate ml.shot_xg")
+        with conn.cursor().copy(
+            "copy ml.shot_xg (game_id, event_id, xg, model_version) from stdin"
+        ) as copy:
+            for game_id, event_id, p in rows:
+                copy.write_row((game_id, event_id, p, MODEL_VERSION))
 
     print(f"wrote {len(df):,} predictions to ml.shot_xg ({MODEL_VERSION})")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train and evaluate the xG model.")
-    parser.add_argument("--write", action="store_true",
-                        help="refit on all data and overwrite ml.shot_xg")
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="refit on all data and overwrite ml.shot_xg",
+    )
     args = parser.parse_args()
 
     df = load_shots()
@@ -109,4 +109,3 @@ if __name__ == "__main__":
     if args.write:
         final_model = train_model(X, y)
         write_predictions(df, final_model.predict_proba(X)[:, 1])
-
