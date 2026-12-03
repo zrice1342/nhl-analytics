@@ -76,6 +76,11 @@ class SkaterSeason(BaseModel):
     xgf_per60_5v5: float | None
 
 
+class PlayerSeason(SkaterSeason):
+    season: int
+    game_type: int
+
+
 class PlayerGame(BaseModel):
     game_id: int
     game_date: date
@@ -127,3 +132,8 @@ SkaterSort = Literal[
 ]
 
 GameType = Annotated[int, Query(ge=2, le=3)]
+
+
+class SkaterLeaderboardPage(BaseModel):
+    total: int
+    rows: list[SkaterSeason]

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
 import type { GameType, PlayerShot, ShotZone } from '../api/types' 
 import { useId } from 'react'
+import Card from './Card'
 
 const toScreenX = (y: number) => -y
 const toScreenY = (x: number) => 100 - x
@@ -63,7 +64,7 @@ export default function PlayerShotMap({ playerId, gameType }: { playerId: number
   })
 
   if (error) return <p className="text-red-600">Failed to load shots: {error.message}</p>
-  if (isPending) return <p className="text-gray-500">Loading shots…</p>
+  if (isPending) return <Card title="Shot map"><p className="text-sm text-slate-500">Loading shots…</p></Card>
   if (shots.length === 0) return null
 
   const stats = summarizeZones(shots)
@@ -74,8 +75,7 @@ export default function PlayerShotMap({ playerId, gameType }: { playerId: number
   const drawn = shots.filter((s) => s.shot_zone !== 'outside_oz').sort((a, b) => Number(a.is_goal) - Number(b.is_goal))
 
   return (
-    <figure className="mb-6 max-w-md">
-      <figcaption className="mb-2 text-sm font-semibold text-gray-700">Unblocked shots, all situations</figcaption>
+    <Card title="Shot map" subtitle={`${shots.length} unblocked shots, all situations`}>
       <svg viewBox="-42.5 0 85 75" className="w-full" role="img" aria-label="Shot map">
         <defs>
           <clipPath id={clipId}>
@@ -92,7 +92,7 @@ export default function PlayerShotMap({ playerId, gameType }: { playerId: number
               <g key={key}>
                 <rect
                   x={zone.x} y={zone.y} width={zone.w} height={zone.h}
-                  fill="#2563eb" fillOpacity={maxXg === 0 ? 0 : 0.05 + 0.5 * (z.xg / maxXg)}
+                  fill="#2370cd" fillOpacity={maxXg === 0 ? 0 : 0.05 + 0.5 * (z.xg / maxXg)}
                   stroke="#ffffff" strokeWidth={0.3}
                 >
                   <title>
@@ -127,11 +127,11 @@ export default function PlayerShotMap({ playerId, gameType }: { playerId: number
           </circle>
         ))}
       </svg>
-      <p className="mt-2 text-xs text-gray-500">
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
         <span className="text-red-600">●</span> goal · ○ no goal · dot size = xG · shading and % = share of his total xG by zone
         {outside > 0 && ` · ${outside} shot${outside === 1 ? '' : 's'} from outside the zone not shown`}
       </p>
 
-    </figure>
+    </Card>
   )
 }

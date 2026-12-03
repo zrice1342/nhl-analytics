@@ -1,21 +1,32 @@
-import { Link, Route, Routes } from 'react-router'
+import { Link, NavLink, Route, Routes } from 'react-router'
 import LeaderboardPage from './pages/LeaderboardPage'
 import PlayerPage from './pages/PlayerPage'
 
 export default function App() {
   return (
     <>
-      <nav className="border-b bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-8 py-3">
-          <Link to="/" className="font-bold">NHL Analytics</Link>
-          <Link to="/" className="text-sm text-gray-600 hover:text-black">Skaters</Link>
+      <nav className="bg-slate-900 text-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-8 px-4 py-3 sm:px-8">
+          <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-sky-400" aria-hidden />
+            NHL Analytics
+          </Link>
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `text-sm ${isActive ? 'text-white' : 'text-slate-400 hover:text-white'}`
+            }
+          >
+            Skaters
+          </NavLink>
         </div>
       </nav>
-      <main className="mx-auto max-w-6xl p-8">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
         <Routes>
           <Route path="/" element={<LeaderboardPage />} />
           <Route path="/players/:playerId" element={<PlayerPage />} />
-          <Route path="*" element={<p className="text-gray-500">Page not found.</p>} />
+          <Route path="*" element={<p className="text-slate-500">Page not found.</p>} />
         </Routes>
       </main>
     </>

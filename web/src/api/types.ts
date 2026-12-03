@@ -26,6 +26,18 @@ export interface SkaterSeason {
   xgf_per60_5v5: number | null
 }
 
+export interface PlayerSeason extends SkaterSeason {
+  season: number
+  game_type: GameType
+}
+
+export interface SkaterLeaderboardPage {
+  total: number
+  rows: SkaterSeason[]
+}
+
+export type SortOrder = 'asc' | 'desc'
+
 export interface Player {
   player_id: number
   player_name: string

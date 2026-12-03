@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
+from psycopg import sql
 
 from api.db import pool
-from api.schemas import GameType, Player, PlayerGame, PlayerShot
+from api.schemas import GameType, Player, PlayerGame, PlayerSeason, PlayerShot
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -115,3 +116,24 @@ def list_player_shots(
             """,
             (player_id, season, game_type),
         ).fetchall()
+
+
+@router.get("/{player_id}/seasons")
+def list_player_seasons(player_id: int) -> list[PlayerSeason]:
+    """Season totals, one row per (season, game_type) the player appeared in."""
+    query = sql.SQL("""
+        select {columns}
+        from analytics_marts.agg_skater_season
+        where player_id = %s
+        order by season, game_type
+    """).format(columns=sql.SQL(", ").join(map(sql.Identifier, PlayerSeason.model_fields)))
+
+    with pool.connection() as conn:
+        exists = conn.execute(
+            "select 1 from analytics_marts.dim_players where player_id = %s",
+            (player_id,),
+        ).fetchone()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        return conn.execute(query, (player_id,)).fetchall()

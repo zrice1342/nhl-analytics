@@ -1,4 +1,7 @@
-import type { PlayerGame } from '../api/types'
+import { useQuery } from '@tanstack/react-query'
+import { getJson } from '../api/client'
+import type { GameType, PlayerGame } from '../api/types'
+import Card from './Card'
 
 const WINDOW = 5
 
@@ -18,36 +21,62 @@ function rollingXgfPct(games: PlayerGame[]) {
 }
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-export default function PlayerXgfChart({ games }: { games: PlayerGame[] }) {
+export default function PlayerXgfChart({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+  // same queryKey as PlayerGameLog: React Query dedupes, so this costs no extra request
+  const { data: games } = useQuery({
+    queryKey: ['player', playerId, 'games', gameType],
+    queryFn: ({ signal }) =>
+      getJson<PlayerGame[]>(`/players/${playerId}/games`, { game_type: gameType }, signal),
+  })
+  if (!games) return null
   const data = rollingXgfPct(games)
-  if (data.length === 0) return null
 
   return (
-    <figure className="mb-6">
-      <figcaption className="mb-2 text-sm font-semibold text-gray-700">
-        5v5 xGF%, rolling {WINDOW} games
-      </figcaption>
-      <ResponsiveContainer width="100%" height={240}>
-        <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="#e5e7eb" vertical={false} />
-          <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#6b7280' }} tickLine={false} minTickGap={32} />
-          <YAxis
-            domain={[20, 80]}
-            ticks={[20, 35, 50, 65, 80]}
-            unit="%"
-            width={44}
-            tick={{ fontSize: 12, fill: '#6b7280' }}
-            tickLine={false}
-            axisLine={false}
-          />
-          <ReferenceLine y={50} stroke="#9ca3af" strokeDasharray="4 4" />
-          <Tooltip
-            formatter={(value) => [`${Number(value).toFixed(1)}%`, 'xGF%']}
-            labelFormatter={(date) => `${WINDOW} games ending ${date}`}
-          />
-          <Line type="linear" dataKey="xgfPct" stroke="#2563eb" strokeWidth={2} dot={false} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </figure>
+    <Card
+      title="5v5 xGF% trend"
+      subtitle={`Rolling ${WINDOW}-game share of expected goals while on the ice; 50% is even`}
+    >
+      {data.length === 0 ? (
+        <p className="text-sm text-slate-500">Not enough games with shift data for a {WINDOW}-game window.</p>
+      ) : (
+        <ResponsiveContainer width="100%" height={280}>
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke="#e2e8f0" vertical={false} />
+            <XAxis
+              dataKey="date"
+              tick={{ fontSize: 12, fill: '#64748b' }}
+              tickLine={false}
+              axisLine={{ stroke: '#cbd5e1' }}
+              minTickGap={40}
+            />
+            <YAxis
+              domain={[20, 80]}
+              ticks={[20, 35, 50, 65, 80]}
+              unit="%"
+              width={44}
+              tick={{ fontSize: 12, fill: '#64748b' }}
+              tickLine={false}
+              axisLine={false}
+            />
+            <ReferenceLine y={50} stroke="#94a3b8" strokeDasharray="4 4" />
+            <Tooltip
+              cursor={{ stroke: '#94a3b8', strokeWidth: 1 }}
+              contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
+              formatter={(value) => [`${Number(value).toFixed(1)}%`, 'xGF%']}
+              labelFormatter={(date) => `${WINDOW} games ending ${date}`}
+            />
+            <Line
+              type="linear"
+              dataKey="xgfPct"
+              stroke="#2370cd"
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 4, stroke: '#ffffff', strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      )}
+    </Card>
   )
 }

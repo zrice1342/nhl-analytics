@@ -1,5 +1,5 @@
 const BASE_URL = import.meta.env.VITE_API_URL
-
+if (!BASE_URL) throw new Error('VITE_API_URL is not set: configure it in .env.development or the host build settings')
 type Params = Record<string, string | number | undefined>
 
 export class ApiError extends Error {

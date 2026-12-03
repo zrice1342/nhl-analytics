@@ -39,9 +39,35 @@ def test_player_id_must_be_int(client):
 def test_leaderboard_respects_limit_and_sort(client):
     r = client.get("/leaderboards/skaters", params={"sort": "goals", "limit": 10})
     assert r.status_code == 200
-    goals = [row["goals"] for row in r.json()]
+    goals = [row["goals"] for row in r.json()["rows"]]
     assert len(goals) == 10
     assert goals == sorted(goals, reverse=True)
+
+
+def test_leaderboard_sorts_ascending(client):
+    params = {"sort": "goals", "order": "asc", "limit": 20}
+    r = client.get("/leaderboards/skaters", params=params)
+    assert r.status_code == 200
+    goals = [row["goals"] for row in r.json()["rows"]]
+    assert goals == sorted(goals)
+
+
+def test_leaderboard_rejects_unknown_order(client):
+    r = client.get("/leaderboards/skaters", params={"order": "sideways"})
+    assert r.status_code == 422
+
+
+def test_leaderboard_pages_do_not_overlap(client):
+    # offset pagination needs a deterministic order (player_id tie-breaker);
+    # without it, tied players can repeat or vanish between pages
+    params = {"sort": "points", "limit": 50}
+    page1 = client.get("/leaderboards/skaters", params={**params, "offset": 0}).json()
+    page2 = client.get("/leaderboards/skaters", params={**params, "offset": 50}).json()
+    assert page1["total"] == page2["total"] > 100
+    ids1 = {row["player_id"] for row in page1["rows"]}
+    ids2 = {row["player_id"] for row in page2["rows"]}
+    assert len(ids1) == len(ids2) == 50
+    assert not ids1 & ids2
 
 
 def test_leaderboard_rejects_unknown_sort(client):
@@ -133,3 +159,21 @@ def test_player_games_split_by_game_type(client):
 
 def test_game_split_games_type(client):
     assert client.get("/players/8478402/games?game_type=1").status_code == 422
+
+
+def test_player_seasons_match_game_log(client):
+    r = client.get("/players/8478402/seasons")
+    assert r.status_code == 200
+    seasons = {(s["season"], s["game_type"]): s for s in r.json()}
+    assert {(20242025, 2), (20242025, 3)} <= seasons.keys()
+    # season totals must equal the sum of the game log they aggregate
+    for game_type in (2, 3):
+        params = {"season": 20242025, "game_type": game_type}
+        games = client.get("/players/8478402/games", params=params).json()
+        totals = seasons[(20242025, game_type)]
+        assert totals["gp"] == len(games)
+        assert totals["points"] == sum(g["points"] for g in games)
+
+
+def test_player_seasons_unknown_player_is_404(client):
+    assert client.get("/players/1/seasons").status_code == 404
