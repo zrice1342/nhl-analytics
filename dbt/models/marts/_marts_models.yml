@@ -233,3 +233,54 @@ models:
       - name: has_shift_data
         data_tests:
           - not_null
+  - name: fct_team_game_situational
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, team_id]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "pp_opportunities >= 0 and times_shorthanded >= 0"
+  - name: agg_team_season
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [team_id, season, game_type]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "wins + losses + ot_losses = gp and points = 2 * wins + ot_losses"
+    columns:
+      - name: pp_pct
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: pk_pct
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: xgf_pct_5v5
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+  - name: agg_unit_season
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [team_id, season, game_type, unit_type, unit_key]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "jsonb_array_length(players) = cardinality(player_ids)"
+  - name: agg_team_shot_bins
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [team_id, season, game_type, x_bin, y_bin]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "x_bin between 25 and 95 and y_bin between -45 and 40"

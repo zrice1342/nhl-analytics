@@ -177,3 +177,76 @@ def test_player_seasons_match_game_log(client):
 
 def test_player_seasons_unknown_player_is_404(client):
     assert client.get("/players/1/seasons").status_code == 404
+
+
+def test_team_leaderboard_is_consistent(client):
+    r = client.get("/leaderboards/teams", params={"season": 20242025, "game_type": 2})
+    assert r.status_code == 200
+    teams = r.json()
+    assert len(teams) == 32
+    assert all(t["wins"] + t["losses"] + t["ot_losses"] == t["gp"] for t in teams)
+    assert all(t["points"] == 2 * t["wins"] + t["ot_losses"] for t in teams)
+    # every power play is someone else's penalty kill: league totals must balance
+    assert sum(t["pp_opportunities"] for t in teams) == sum(t["times_shorthanded"] for t in teams)
+    assert sum(t["pp_goals"] for t in teams) == sum(t["pp_goals_against"] for t in teams)
+    assert sum(t["goals_for"] for t in teams) == sum(t["goals_against"] for t in teams)
+
+
+def test_team_seasons_and_404(client):
+    r = client.get("/teams/22/seasons")  # EDM
+    assert r.status_code == 200
+    assert {(s["season"], s["game_type"]) for s in r.json()} >= {(20242025, 2), (20242025, 3)}
+    assert client.get("/teams/1234/seasons").status_code == 404
+    assert client.get("/teams/1234").status_code == 404
+
+
+def test_team_lines_shape_and_filter(client):
+    params = {"season": 20242025, "game_type": 2, "min_toi_5v5_minutes": 50}
+    lines = client.get("/teams/22/lines", params=params).json()
+    assert lines, "expected at least one unit"
+    assert all(len(u["players"]) == (3 if u["unit_type"] == "F" else 2) for u in lines)
+    assert all(u["toi_5v5_seconds"] >= 50 * 60 for u in lines)
+    tois = [u["toi_5v5_seconds"] for u in lines]
+    assert tois == sorted(tois, reverse=True)
+    forwards = client.get("/teams/22/lines", params={**params, "unit_type": "F"}).json()
+    assert forwards and all(u["unit_type"] == "F" for u in forwards)
+
+
+def test_player_linemates_include_player(client):
+    r = client.get("/players/8478402/linemates", params={"season": 20242025, "game_type": 2})
+    assert r.status_code == 200
+    units = r.json()
+    assert units and all(8478402 in [p["player_id"] for p in u["players"]] for u in units)
+    assert client.get("/players/1/linemates").status_code == 404
+
+
+def test_team_shot_map_reconciles(client):
+    params = {"season": 20242025, "game_type": 2}
+    m = client.get("/teams/22/shot-map", params=params).json()
+    assert m["team_toi_5v5_seconds"] > 0
+    assert m["league_toi_5v5_seconds"] > m["team_toi_5v5_seconds"]
+    league_for = sum(b["league_shots"] for b in m["bins"])
+    assert all(b["shots_for"] <= b["league_shots"] for b in m["bins"])
+    # every shot for one team is a shot against another: summed over all 32 teams,
+    # shots against must equal the league total exactly
+    teams = client.get("/leaderboards/teams", params=params).json()
+    total_against = sum(
+        b["shots_against"]
+        for t in teams
+        for b in client.get(f"/teams/{t['team_id']}/shot-map", params=params).json()["bins"]
+    )
+    assert total_against == league_for
+    assert client.get("/teams/1234/shot-map").status_code == 404
+
+
+def test_team_games_match_season_totals(client):
+    params = {"season": 20242025, "game_type": 2}
+    games = client.get("/teams/22/games", params=params).json()
+    season = next(s for s in client.get("/teams/22/seasons").json() if s["game_type"] == 2)
+    assert len(games) == season["gp"]
+    assert sum(g["result"] == "W" for g in games) == season["wins"]
+    assert sum(g["pp_goals"] for g in games) == season["pp_goals"]
+    assert sum(g["pp_opportunities"] for g in games) == season["pp_opportunities"]
+    dates = [g["game_date"] for g in games]
+    assert dates == sorted(dates)
+    assert client.get("/teams/1234/games").status_code == 404

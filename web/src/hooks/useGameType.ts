@@ -17,3 +17,5 @@ export function useGameType() {
 
   return [gameType, setGameType] as const
 }
+/** query string that carries the game type across links, e.g. leaderboard -> player page */
+export const gameTypeSearch = (gameType: GameType) => (gameType === 3 ? '?type=playoffs' : '')

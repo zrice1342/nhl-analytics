@@ -21,8 +21,11 @@ export const dec = (v: number | null, digits = 2) => (v === null ? DASH : v.toFi
 /** seconds -> "m:ss" */
 export const toi = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 
-/** for/(for+against) as a percentage, from additive counts */
-export const share = (forValue: number | null, againstValue: number | null) =>
+/** for/(for+against) from additive counts; null when unknown or no events */
+export const shareValue = (forValue: number | null, againstValue: number | null) =>
   forValue === null || againstValue === null || forValue + againstValue === 0
-    ? DASH
-    : ((forValue / (forValue + againstValue)) * 100).toFixed(1)
+    ? null
+    : forValue / (forValue + againstValue)
+
+/** shareValue as a display percentage */
+export const share = (forValue: number | null, againstValue: number | null) => pct(shareValue(forValue, againstValue))

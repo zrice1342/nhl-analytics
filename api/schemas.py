@@ -117,6 +117,7 @@ class PlayerShot(BaseModel):
 
 
 SkaterSort = Literal[
+    "gp",
     "points",
     "goals",
     "assists",
@@ -137,3 +138,100 @@ GameType = Annotated[int, Query(ge=2, le=3)]
 class SkaterLeaderboardPage(BaseModel):
     total: int
     rows: list[SkaterSeason]
+
+
+class TeamSeason(BaseModel):
+    team_id: int
+    season: int
+    game_type: int
+    abbrev: str
+    team_name: str
+    gp: int
+    wins: int
+    losses: int
+    ot_losses: int
+    points: int
+    point_pct: float
+    goals_for: int
+    goals_against: int
+    goal_diff: int
+    goals_for_per_game: float
+    goals_against_per_game: float
+    shots_for: int
+    shots_against: int
+    pp_goals: int
+    pp_opportunities: int
+    pp_pct: float | None
+    pp_goals_against: int
+    times_shorthanded: int
+    pk_pct: float | None
+    pp_xgf_per60: float | None
+    toi_5v5_seconds: int
+    cf_pct_5v5: float | None
+    xgf_pct_5v5: float | None
+    gf_pct_5v5: float | None
+    xgf_per60_5v5: float | None
+    xga_per60_5v5: float | None
+    pdo_5v5: float | None
+
+
+class UnitPlayer(BaseModel):
+    player_id: int
+    player_name: str
+    position: str
+
+
+class UnitSeason(BaseModel):
+    team_id: int
+    team_abbrev: str
+    unit_type: Literal["F", "D"]
+    unit_key: str
+    players: list[UnitPlayer]
+    gp: int
+    toi_5v5_seconds: int
+    cf_5v5: int
+    ca_5v5: int
+    gf_5v5: int
+    ga_5v5: int
+    xgf_5v5: float
+    xga_5v5: float
+    cf_pct_5v5: float | None
+    xgf_pct_5v5: float | None
+    gf_pct_5v5: float | None
+    xgf_per60_5v5: float | None
+    xga_per60_5v5: float | None
+
+
+class ShotBin(BaseModel):
+    x_bin: int
+    y_bin: int
+    shots_for: int
+    shots_against: int
+    league_shots: int
+
+
+class TeamShotMap(BaseModel):
+    bin_size_ft: int
+    team_toi_5v5_seconds: int
+    league_toi_5v5_seconds: int
+    bins: list[ShotBin]
+
+
+class TeamGame(BaseModel):
+    game_id: int
+    game_date: date
+    opponent_team_id: int
+    opponent_abbrev: str
+    is_home: bool
+    result: str
+    last_period_type: str
+    goals_for: int
+    goals_against: int
+    shots_for: int
+    shots_against: int
+    pp_goals: int
+    pp_opportunities: int
+    cf_5v5: int
+    ca_5v5: int
+    xgf_5v5: float
+    xga_5v5: float

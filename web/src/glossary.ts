@@ -1,0 +1,57 @@
+// Plain-language stat definitions shown in tooltips. One place, so every page explains a
+// stat the same way. Style: what it measures, then how to read it; no jargon.
+
+const XG = 'Expected goals (xG) rate how likely each shot is to score, based on where it was taken and the shot type.'
+
+export const GLOSSARY = {
+  // ---- player, season ----
+  toiPerGame: 'Average ice time per game.',
+  pointsPer60: 'Points per 60 minutes of ice time. A fair way to compare players who get different minutes.',
+  ixg: `${XG} This is the total for his own shots: how many good chances he gets.`,
+  goalsAboveXg:
+    'Goals minus expected goals. Above 0 means he scored more than his chances usually would. Can be skill or a hot streak.',
+  playerCf:
+    'With him on the ice at 5-on-5, the share of shot attempts his team takes. Over 50% means his team has the puck more.',
+  playerXgf:
+    'With him on the ice at 5-on-5, his team’s share of expected goals. Over 50% means his team gets the better chances.',
+  playerCfRel: 'How much more (+) or less (−) his team out-shoots opponents with him on the ice than without him.',
+  playerXgfRel:
+    'How much better (+) or worse (−) his team’s chances are with him on the ice than without him. Shows his impact beyond his teammates.',
+
+  // ---- player, single game ----
+  shotsOnGoal: 'Shots the goalie had to stop, plus goals.',
+  gameToi: 'Ice time in this game.',
+  gameCf: 'Share of 5-on-5 shot attempts his team took while he was on the ice. One game is a small sample.',
+  gameXgf: 'Share of 5-on-5 scoring chances (expected goals) his team had while he was on the ice. One game is a small sample.',
+
+  // ---- team ----
+  record: 'Wins – losses – overtime/shootout losses.',
+  otLosses: 'Losses in overtime or a shootout. They still earn 1 point.',
+  pointPct: 'Share of possible points earned (a win is worth 2). Fairer than points when teams have played different numbers of games.',
+  goalsFor: 'Goals scored. Shootout goals don’t count, same as NHL.com.',
+  goalsAgainst: 'Goals allowed. Shootout goals don’t count.',
+  goalDiff: 'Goals scored minus goals allowed.',
+  ppPct: 'How often the power play scores: power-play goals ÷ power plays.',
+  pkPct: 'How often the penalty kill stops the other team from scoring on a power play.',
+  teamCf: 'Share of 5-on-5 shot attempts. Over 50% means they have the puck more than their opponents.',
+  teamXgf:
+    'Share of 5-on-5 expected goals. Over 50% means they create better chances than they allow. The best single sign of how well a team plays.',
+  teamGf: 'Share of actual 5-on-5 goals. Much higher than xGF% often means good luck; lower means bad luck.',
+  pdo: '5-on-5 shooting % plus save %. League average is 100. Teams far above or below usually drift back toward it: it’s mostly luck.',
+  teamToi5v5: 'Average time per game at 5-on-5 (no penalties).',
+
+  // ---- team, single game ----
+  shotsForAgainst: 'Shots on goal for and against.',
+  powerPlays: 'Power-play goals / power plays.',
+  teamGameCf: 'Share of 5-on-5 shot attempts in this game. Over 50% means they had the puck more.',
+  teamGameXgf: 'Share of 5-on-5 scoring chances (expected goals) in this game: who played better, whatever the score.',
+
+  // ---- lines and pairs ----
+  unitGp: 'Games this group played together.',
+  unitToi: 'Minutes this group spent on the ice together at 5-on-5.',
+  unitCf: 'With this group on the ice at 5-on-5, the share of shot attempts their team takes. Over 50% is good.',
+  unitXgf: 'With this group on the ice at 5-on-5, their team’s share of expected goals. Over 50% means better chances than they allow.',
+  unitGoals: 'Goals scored – goals allowed with this group on the ice at 5-on-5.',
+  unitXgfPer60: 'Expected goals created per 60 minutes together. Higher means more dangerous chances.',
+  unitXgaPer60: 'Expected goals allowed per 60 minutes together. Lower means better defence.',
+} as const

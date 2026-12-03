@@ -1,5 +1,5 @@
 export type SkaterSort =
-  | 'points' | 'goals' | 'assists' | 'ixg' | 'goals_above_xg'
+  | 'gp' | 'points' | 'goals' | 'assists' | 'ixg' | 'goals_above_xg'
   | 'points_per60' | 'ixg_per60'
   | 'cf_pct_5v5' | 'xgf_pct_5v5' | 'cf_pct_rel_5v5' | 'xgf_pct_rel_5v5' | 'xgf_per60_5v5'
 export type GameType = 2 | 3
@@ -87,4 +87,107 @@ export interface PlayerShot {
   x_norm: number
   y_norm: number
   xg: number
+}
+
+export interface Team {
+  team_id: number
+  abbrev: string
+  team_name: string
+}
+
+export interface TeamSeason {
+  team_id: number
+  season: number
+  game_type: GameType
+  abbrev: string
+  team_name: string
+  gp: number
+  wins: number
+  losses: number
+  ot_losses: number
+  points: number
+  point_pct: number
+  goals_for: number
+  goals_against: number
+  goal_diff: number
+  goals_for_per_game: number
+  goals_against_per_game: number
+  shots_for: number
+  shots_against: number
+  pp_goals: number
+  pp_opportunities: number
+  pp_pct: number | null
+  pp_goals_against: number
+  times_shorthanded: number
+  pk_pct: number | null
+  pp_xgf_per60: number | null
+  toi_5v5_seconds: number
+  cf_pct_5v5: number | null
+  xgf_pct_5v5: number | null
+  gf_pct_5v5: number | null
+  xgf_per60_5v5: number | null
+  xga_per60_5v5: number | null
+  pdo_5v5: number | null
+}
+
+export interface UnitPlayer {
+  player_id: number
+  player_name: string
+  position: string
+}
+
+export interface UnitSeason {
+  team_id: number
+  team_abbrev: string
+  unit_type: 'F' | 'D'
+  unit_key: string
+  players: UnitPlayer[]
+  gp: number
+  toi_5v5_seconds: number
+  cf_5v5: number
+  ca_5v5: number
+  gf_5v5: number
+  ga_5v5: number
+  xgf_5v5: number
+  xga_5v5: number
+  cf_pct_5v5: number | null
+  xgf_pct_5v5: number | null
+  gf_pct_5v5: number | null
+  xgf_per60_5v5: number | null
+  xga_per60_5v5: number | null
+}
+
+export interface ShotBin {
+  x_bin: number
+  y_bin: number
+  shots_for: number
+  shots_against: number
+  league_shots: number
+}
+
+export interface TeamShotMap {
+  bin_size_ft: number
+  team_toi_5v5_seconds: number
+  league_toi_5v5_seconds: number
+  bins: ShotBin[]
+}
+
+export interface TeamGame {
+  game_id: number
+  game_date: string
+  opponent_team_id: number
+  opponent_abbrev: string
+  is_home: boolean
+  result: 'W' | 'L' | 'OTL'
+  last_period_type: string
+  goals_for: number
+  goals_against: number
+  shots_for: number
+  shots_against: number
+  pp_goals: number
+  pp_opportunities: number
+  cf_5v5: number
+  ca_5v5: number
+  xgf_5v5: number
+  xga_5v5: number
 }

@@ -4,10 +4,11 @@ import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import type { SkaterLeaderboardPage, SkaterSeason, SkaterSort, SortOrder } from '../api/types'
 import { dec, pct, signedPct } from '../format'
-import { useGameType } from '../hooks/useGameType'
+import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import GameTypeToggle from './GameTypeToggle'
-import Tooltip from './Tooltip'
+import SortableTh from './SortableTh'
 
 type Position = 'F' | 'D' | undefined
 
@@ -15,13 +16,13 @@ const PAGE_SIZE = 50
 
 interface Column {
   label: string
-  sort?: SkaterSort
+  sort: SkaterSort
   description?: string
   render: (row: SkaterSeason) => string | number
 }
 
 const COLUMNS: Column[] = [
-  { label: 'GP', render: (r) => r.gp },
+  { label: 'GP', sort: 'gp', render: (r) => r.gp },
   { label: 'G', sort: 'goals', render: (r) => r.goals },
   { label: 'A', sort: 'assists', render: (r) => r.assists },
   { label: 'P', sort: 'points', render: (r) => r.points },
@@ -29,41 +30,41 @@ const COLUMNS: Column[] = [
     label: 'ixG',
     sort: 'ixg',
     description:
-      "Individual expected goals: the summed xG of the player's own unblocked shots (all situations). Measures how many quality chances he generates.",
+      GLOSSARY.ixg,
     render: (r) => dec(r.ixg, 1),
   },
   {
     label: 'G-xG',
     sort: 'goals_above_xg',
     description:
-      'Goals minus ixG. Positive means he scored more than his chances predicted. Mostly noise over small samples; finishing skill takes seasons to show.',
+      GLOSSARY.goalsAboveXg,
     render: (r) => dec(r.goals_above_xg, 1),
   },
   {
     label: 'P/60',
     sort: 'points_per60',
-    description: 'Points per 60 minutes of total ice time. Compares players fairly regardless of how much they play.',
+    description: GLOSSARY.pointsPer60,
     render: (r) => dec(r.points_per60),
   },
   {
     label: 'CF%',
     sort: 'cf_pct_5v5',
     description:
-      "Corsi For %: his team's share of all 5v5 shot attempts (on goal, missed, blocked) while he's on the ice. A proxy for possession; 50% is even.",
+      GLOSSARY.playerCf,
     render: (r) => pct(r.cf_pct_5v5),
   },
   {
     label: 'xGF%',
     sort: 'xgf_pct_5v5',
     description:
-      "Expected goals share at 5v5 while he's on the ice. Like CF% but weights each shot by its quality, so it measures how dangerous the chances are, not just how many.",
+      GLOSSARY.playerXgf,
     render: (r) => pct(r.xgf_pct_5v5),
   },
   {
     label: 'xGF% rel',
     sort: 'xgf_pct_rel_5v5',
     description:
-      "On-ice xGF% minus his team's xGF% with him off the ice (in games he played). Positive means his team is better with him out there. Removes most of the team-quality effect.",
+      GLOSSARY.playerXgfRel,
     render: (r) => signedPct(r.xgf_pct_rel_5v5),
   },
 ]
@@ -162,32 +163,17 @@ export default function SkaterLeaderboard() {
                   <th className="py-2.5 pl-4 pr-3 font-medium">#</th>
                   <th className="sticky left-0 z-10 bg-slate-50 py-2.5 pr-4 font-medium">Player</th>
                   <th className="py-2.5 pr-4 font-medium">Team</th>
-                  {COLUMNS.map((c) => {
-                    const active = c.sort !== undefined && c.sort === sort
-                    const label = c.sort ? (
-                      <button
-                        className={`uppercase tracking-wide ${active ? 'font-semibold text-slate-900' : 'hover:text-slate-900'}`}
-                        onClick={() => handleSort(c.sort!)}
-                      >
-                        {c.label}
-                        <span className="ml-0.5 inline-block w-2 text-sky-600" aria-hidden>
-                          {active ? (order === 'desc' ? '▾' : '▴') : ''}
-                        </span>
-                      </button>
-                    ) : (
-                      c.label
-                    )
-
-                    return (
-                      <th
-                        key={c.label}
-                        className={`whitespace-nowrap py-2.5 pr-4 text-right font-medium ${active ? 'bg-sky-50' : ''}`}
-                        aria-sort={active ? (order === 'asc' ? 'ascending' : 'descending') : undefined}
-                      >
-                        {c.description ? <Tooltip text={c.description}>{label}</Tooltip> : label}
-                      </th>
-                    )
-                  })}
+                  {COLUMNS.map((c) => (
+                    <SortableTh
+                      key={c.label}
+                      label={c.label}
+                      description={c.description}
+                      active={c.sort === sort}
+                      order={order}
+                      onClick={() => handleSort(c.sort)}
+                      className="pr-4"
+                    />
+                  ))}
                 </tr>
               </thead>
               <tbody className={isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
@@ -198,7 +184,7 @@ export default function SkaterLeaderboard() {
                     </td>
                     <td className="sticky left-0 whitespace-nowrap bg-white py-2 pr-4 font-medium group-hover:bg-slate-50">
                       <Link
-                        to={{ pathname: `/players/${row.player_id}`, search: gameType === 3 ? '?type=playoffs' : '' }}
+                        to={{ pathname: `/players/${row.player_id}`, search: gameTypeSearch(gameType) }}
                         className="text-slate-900 hover:text-sky-700 hover:underline"
                       >
                         {row.player_name}
