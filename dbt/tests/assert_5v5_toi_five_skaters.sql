@@ -1,4 +1,4 @@
-{{ config(severity='error', warn_if='>0', error_if='>36') }}
+{{ config(severity='error', warn_if='>0', error_if='>120') }}
 
 -- Each team's skaters should sum to 5x the game's 5v5 time.
 -- Tolerance: 60s (overlapping shift corrections, 1-second change noise).

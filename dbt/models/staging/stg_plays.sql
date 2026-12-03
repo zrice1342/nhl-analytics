@@ -1,3 +1,4 @@
+{{ config(materialized='table') }}
 with plays as (
     select
         b.game_id,

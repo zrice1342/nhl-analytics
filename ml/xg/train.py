@@ -11,7 +11,7 @@ from sklearn.preprocessing import StandardScaler
 
 TEST_START = date(2025, 2, 1)
 DATABASE_URL = os.environ["DATABASE_URL"]
-MODEL_VERSION = "lr-v2"
+MODEL_VERSION = "lr-v3"
 
 
 TRAINING_QUERY = """
@@ -19,6 +19,7 @@ TRAINING_QUERY = """
         game_id,
         event_id,
         game_date,
+        game_type,
         is_goal,
         shot_distance_ft,
         shot_angle_deg,
@@ -60,7 +61,7 @@ def train_model(X_train: pd.DataFrame, y_train: pd.Series):
     return model
 
 
-def evaluate(model, X_test: pd.DataFrame, y_test: pd.Series, train_rate: float) -> None:
+def evaluate(model, X_test, y_test, train_rate: float, game_type: pd.Series) -> None:
     xg = model.predict_proba(X_test)[:, 1]
     baseline = [train_rate] * len(y_test)
 
@@ -71,6 +72,14 @@ def evaluate(model, X_test: pd.DataFrame, y_test: pd.Series, train_rate: float) 
     bins = pd.qcut(xg, 10, duplicates="drop")
     calib = pd.DataFrame({"xg": xg, "goal": y_test.values}).groupby(bins, observed=True).mean()
     print(calib.round(3))
+
+    by_type = (
+        pd.DataFrame({"game_type": game_type.values, "goal": y_test.values, "xg": xg})
+        .groupby("game_type")
+        .agg(shots=("goal", "size"), goals=("goal", "sum"), xg=("xg", "sum"))
+    )
+    by_type["goals_per_xg"] = by_type["goals"] / by_type["xg"]
+    print(by_type.round(3))
 
 
 def write_predictions(df: pd.DataFrame, xg) -> None:
@@ -105,7 +114,9 @@ if __name__ == "__main__":
     y_train, y_test = y[~is_test], y[is_test]
 
     model = train_model(X_train, y_train)
-    evaluate(model, X_test, y_test, train_rate=y_train.mean())
+    evaluate(
+        model, X_test, y_test, train_rate=y_train.mean(), game_type=df.loc[is_test, "game_type"]
+    )
     if args.write:
         final_model = train_model(X, y)
         write_predictions(df, final_model.predict_proba(X)[:, 1])

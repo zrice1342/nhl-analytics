@@ -1,3 +1,4 @@
+{{ config(materialized='table') }}
 select
     (game->>'id')::bigint                         as game_id,
     (game->>'season')::int                        as season,

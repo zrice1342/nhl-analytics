@@ -125,6 +125,14 @@ models:
           - accepted_values:
               arguments:
                 values: ['none', 'quick', 'rebound', 'second_chance']
+      - name: shot_zone
+        data_tests:
+          - not_null:
+              config:
+                where: "not is_blocked"
+          - accepted_values:
+              arguments:
+                values: ['low_slot', 'high_slot', 'left_circle', 'right_circle', 'left_point', 'center_point', 'right_point', 'behind_net', 'outside_oz']
 
 
   - name: fct_shots_xg
@@ -222,12 +230,6 @@ models:
               arguments:
                 to: ref('dim_teams')
                 field: team_id
-      - name: shot_zone
+      - name: has_shift_data
         data_tests:
-          - not_null:
-              config:
-                where: "not is_blocked"
-          - accepted_values:
-              arguments:
-                values: ['low_slot', 'high_slot', 'left_circle', 'right_circle', 'left_point', 'center_point', 'right_point', 'behind_net', 'outside_oz']
-
+          - not_null

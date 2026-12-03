@@ -100,4 +100,7 @@ left join team_5v5 t
     on t.game_id = sk.game_id and t.team_id = sk.team_id
 left join toi_5v5 toi
     on toi.game_id = sk.game_id and toi.player_id = sk.player_id
+join {{ ref('dim_games') }} g
+    on g.game_id = sk.game_id
+where g.has_shift_data
 

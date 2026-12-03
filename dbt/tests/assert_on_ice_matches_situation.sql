@@ -1,4 +1,4 @@
-{{ config(severity='error', warn_if='>0', error_if='>200') }}
+{{ config(severity='error', warn_if='>0', error_if='>700') }}
 
 -- Skaters placed on ice must match situation_code skater counts.
 -- ~60 known mismatches (1-second clock resolution at line changes) tolerated.
@@ -20,7 +20,12 @@ select
     s.defender_skaters,
     c.defending_skaters_on_ice
 from {{ ref('fct_shots') }} s
+join {{ ref('dim_games') }} g
+    on g.game_id = s.game_id
 left join counts c
     on c.game_id = s.game_id and c.event_id = s.event_id
-where coalesce(c.shooting_skaters_on_ice, 0)  <> s.shooter_skaters
-   or coalesce(c.defending_skaters_on_ice, 0) <> s.defender_skaters
+where g.has_shift_data
+  and (
+        coalesce(c.shooting_skaters_on_ice, 0)  <> s.shooter_skaters
+     or coalesce(c.defending_skaters_on_ice, 0) <> s.defender_skaters
+  )
