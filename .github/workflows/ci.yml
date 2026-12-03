@@ -45,6 +45,7 @@ jobs:
 
   dbt:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: dbt
