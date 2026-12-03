@@ -3,14 +3,17 @@ import type { PlayerGame } from '../api/types'
 const WINDOW = 5
 
 function rollingXgfPct(games: PlayerGame[]) {
-  return games.slice(WINDOW - 1).map((g, i) => {
-    const recent = games.slice(i, i + WINDOW)
-    const xgf = recent.reduce((sum, r) => sum + r.xgf_5v5, 0)
-    const xga = recent.reduce((sum, r) => sum + r.xga_5v5, 0)
-    return {
-      date: g.game_date,
-      xgfPct: xgf + xga === 0 ? null : (xgf / (xgf + xga)) * 100,
-    }
+  // games without NHL shift data have null on-ice values: roll over the rest
+  const tracked = games.flatMap((g) =>
+    g.xgf_5v5 === null || g.xga_5v5 === null
+      ? []
+      : [{ date: g.game_date, xgf: g.xgf_5v5, xga: g.xga_5v5 }],
+  )
+  return tracked.slice(WINDOW - 1).map((g, i) => {
+    const recent = tracked.slice(i, i + WINDOW)
+    const xgf = recent.reduce((sum, r) => sum + r.xgf, 0)
+    const xga = recent.reduce((sum, r) => sum + r.xga, 0)
+    return { date: g.date, xgfPct: xgf + xga === 0 ? null : (xgf / (xgf + xga)) * 100 }
   })
 }
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'

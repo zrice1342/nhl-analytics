@@ -5,8 +5,10 @@ import Tooltip from './Tooltip'
 import PlayerXgfChart from './PlayerXgfChart'
 
 const toi = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-const share = (forValue: number, againstValue: number) =>
-  forValue + againstValue === 0 ? '–' : ((forValue / (forValue + againstValue)) * 100).toFixed(1)
+const share = (forValue: number | null, againstValue: number | null) =>
+  forValue === null || againstValue === null || forValue + againstValue === 0
+    ? '-'
+    : ((forValue / (forValue + againstValue)) * 100).toFixed(1)
 
 interface Column {
   label: string

@@ -103,18 +103,33 @@ ZONES = {
 }
 
 
-# /games has no season filter, so this holds only while the data is one season
 def test_player_shots_are_consistent(client):
-    r = client.get("/players/8478402/shots")
+    params = {"season": 20242025, "game_type": 2}
+    r = client.get("/players/8478402/shots", params=params)
     assert r.status_code == 200
     shots = r.json()
     assert shots, "expected at least one shot"
     assert all(s["shot_zone"] in ZONES for s in shots)
-    shot_goals = sum(s["is_goal"] for s in shots)
-    games = client.get("/players/8478402/games").json()
-    assert shot_goals == sum(g["goals"] for g in games)
     assert all(0 <= s["xg"] <= 1 for s in shots)
+    # play-by-play goals must match boxscore goals for the same season and game type
+    games = client.get("/players/8478402/games", params=params).json()
+    assert sum(s["is_goal"] for s in shots) == sum(g["goals"] for g in games)
 
 
 def test_player_shots_unknown_player_is_404(client):
     assert client.get("/players/1/shots").status_code == 404
+
+
+def test_player_games_split_by_game_type(client):
+    params = {"season": 20242025}
+    regular = client.get("/players/8478402/games", params={**params, "game_type": 2}).json()
+    playoffs = client.get("/players/8478402/games", params={**params, "game_type": 3}).json()
+    assert regular and playoffs, "expected games in both"
+    # season-independent: every playoff game comes after every regular-season game
+    assert max(g["game_date"] for g in regular) < min(g["game_date"] for g in playoffs)
+    # the split is a partition: no game appears in both
+    assert not {g["game_id"] for g in regular} & {g["game_id"] for g in playoffs}
+
+
+def test_game_split_games_type(client):
+    assert client.get("/players/8478402/games?game_type=1").status_code == 422

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query
 from psycopg import sql
 
 from api.db import pool
-from api.schemas import SkaterSeason, SkaterSort
+from api.schemas import GameType, SkaterSeason, SkaterSort
 
 router = APIRouter(prefix="/leaderboards", tags=["leaderboards"])
 
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/leaderboards", tags=["leaderboards"])
 @router.get("/skaters")
 def skater_leaderboard(
     season: int = 20242025,
-    game_type: int = 2,
+    game_type: GameType = 2,
     position: Literal["F", "D"] | None = None,
     min_toi_5v5_minutes: Annotated[int, Query(ge=0)] = 0,
     sort: SkaterSort = "points",

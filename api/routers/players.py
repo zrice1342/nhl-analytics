@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from api.db import pool
-from api.schemas import Player, PlayerGame, PlayerShot
+from api.schemas import GameType, Player, PlayerGame, PlayerShot
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -34,7 +34,9 @@ def get_player(player_id: int) -> Player:
 
 
 @router.get("/{player_id}/games")
-def list_player_games(player_id: int) -> list[PlayerGame]:
+def list_player_games(
+    player_id: int, season: int = 20242025, game_type: GameType = 2
+) -> list[PlayerGame]:
     with pool.connection() as conn:
         exists = conn.execute(
             "select 1 from analytics_marts.dim_players where player_id = %s",
@@ -45,38 +47,40 @@ def list_player_games(player_id: int) -> list[PlayerGame]:
 
         return conn.execute(
             """
-        select
-            s.game_id,
-            s.game_date,
-            t.abbrev            as team_abbrev,
-            opp.abbrev          as opponent_abbrev,
-            s.is_home,
-            s.team_result,
-            s.goals,
-            s.assists,
-            s.points,
-            s.shots_on_goal,
-            s.toi_seconds,
-            o.cf_5v5,
-            o.ca_5v5,
-            o.xgf_5v5,
-            o.xga_5v5,
-            o.toi_5v5_seconds
-        from analytics_marts.fct_skater_game_stats s
-        join analytics_marts.fct_skater_game_on_ice o
-            on o.game_id = s.game_id and o.player_id = s.player_id
-        join analytics_marts.dim_teams t   on t.team_id   = s.team_id
-        join analytics_marts.dim_teams opp on opp.team_id = s.opponent_team_id
-        where s.player_id = %s
-        order by s.game_date, s.game_id
+            select
+                s.game_id,
+                s.game_date,
+                t.abbrev            as team_abbrev,
+                opp.abbrev          as opponent_abbrev,
+                s.is_home,
+                s.team_result,
+                s.goals,
+                s.assists,
+                s.points,
+                s.shots_on_goal,
+                s.toi_seconds,
+                o.cf_5v5,
+                o.ca_5v5,
+                o.xgf_5v5,
+                o.xga_5v5,
+                o.toi_5v5_seconds
+            from analytics_marts.fct_skater_game_stats s
+            left join analytics_marts.fct_skater_game_on_ice o
+                on o.game_id = s.game_id and o.player_id = s.player_id
+            join analytics_marts.dim_teams t   on t.team_id   = s.team_id
+            join analytics_marts.dim_teams opp on opp.team_id = s.opponent_team_id
+            where s.player_id = %s
+              and s.season = %s
+              and s.game_type = %s
+            order by s.game_date, s.game_id
             """,
-            (player_id,),
+            (player_id, season, game_type),
         ).fetchall()
 
 
 @router.get("/{player_id}/shots")
 def list_player_shots(
-    player_id: int, season: int = 20242025, game_type: int = 2
+    player_id: int, season: int = 20242025, game_type: GameType = 2
 ) -> list[PlayerShot]:
     with pool.connection() as conn:
         exists = conn.execute(

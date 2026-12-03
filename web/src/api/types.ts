@@ -49,11 +49,11 @@ export interface PlayerGame {
   points: number
   shots_on_goal: number
   toi_seconds: number
-  cf_5v5: number
-  ca_5v5: number
-  xgf_5v5: number
-  xga_5v5: number
-  toi_5v5_seconds: number
+  cf_5v5: number | null
+  ca_5v5: number | null
+  xgf_5v5: number | null
+  xga_5v5: number | null
+  toi_5v5_seconds: number | null
 }
 
 export type ShotZone =

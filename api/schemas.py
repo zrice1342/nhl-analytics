@@ -1,8 +1,9 @@
 """Response models: the JSON contract between the API and the frontend."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
+from fastapi import Query
 from pydantic import BaseModel
 
 
@@ -87,11 +88,11 @@ class PlayerGame(BaseModel):
     points: int
     shots_on_goal: int
     toi_seconds: int
-    cf_5v5: int
-    ca_5v5: int
-    xgf_5v5: float
-    xga_5v5: float
-    toi_5v5_seconds: int
+    cf_5v5: int | None
+    ca_5v5: int | None
+    xgf_5v5: float | None
+    xga_5v5: float | None
+    toi_5v5_seconds: int | None
 
 
 class PlayerShot(BaseModel):
@@ -124,3 +125,5 @@ SkaterSort = Literal[
     "xgf_pct_rel_5v5",
     "xgf_per60_5v5",
 ]
+
+GameType = Annotated[int, Query(ge=2, le=3)]
