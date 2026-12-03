@@ -1,3 +1,4 @@
+{{ config(materialized='view') }}
 with shots as (
     select game_id, event_id, period, period_seconds, is_goal, shooting_team_id
     from {{ ref('fct_shots') }}

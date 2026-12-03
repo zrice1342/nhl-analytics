@@ -15,7 +15,7 @@ def land(url: str, out_path: Path) -> dict | None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if out_path.exists():
-        print(f"skip  {out_path.parent.name / out_path.name}")
+        print(f"skip  {out_path.parent.name}/{out_path.name}")
         return json.loads(out_path.read_text(encoding="utf-8"))
 
     try:
@@ -39,7 +39,7 @@ def land(url: str, out_path: Path) -> dict | None:
 
     out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2))
 
-    print(f"ok {out_path.parent.name / out_path.name} ({len(resp.content):,} bytes)")
+    print(f"ok {out_path.parent.name}/{out_path.name} ({len(resp.content):,} bytes)")
 
     return resp.json()
 
@@ -74,7 +74,8 @@ def fetch_shifts(game_id: int) -> dict | None:
 
 
 def game_ids_from_scores(payload: dict) -> list[int]:
-    return [g["id"] for g in payload.get("games", [])]
+    # regular season (2) and playoffs (3) only; skip preseason, All-Star, international
+    return [g["id"] for g in payload.get("games", []) if g.get("gameType") in (2, 3)]
 
 
 def backfill(start: date, days: int, pause: float = 0.4) -> None:
@@ -94,8 +95,7 @@ def backfill(start: date, days: int, pause: float = 0.4) -> None:
 
 
 if __name__ == "__main__":
-    # January 2025: mid-season, so every day has games. Good dense test data.
-    #
-    # Start small. Change days=30 to days=2 for a first run to confirm
-    # everything works before pulling ~350 boxscores.
-    backfill(date(2025, 1, 1), days=60)
+    # 2024-25: opening night (Prague) through the Stanley Cup Final.
+    # Already-fetched days are skipped from local files, so this is safe to re-run.
+    start, end = date(2024, 10, 4), date(2025, 6, 17)
+    backfill(start, days=(end - start).days + 1)
