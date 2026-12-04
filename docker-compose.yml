@@ -4,6 +4,9 @@
 services:
   warehouse:
     image: postgres:18
+    # Docker's default 64 MB /dev/shm is too small for Postgres parallel queries on three
+    # seasons ("could not resize shared memory segment ... No space left on device")
+    shm_size: 1gb
     environment:
       POSTGRES_USER: nhl
       POSTGRES_PASSWORD: nhl

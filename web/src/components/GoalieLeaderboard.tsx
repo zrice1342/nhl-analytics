@@ -106,7 +106,7 @@ export default function GoalieLeaderboard() {
                     active={c.sort === sort.key}
                     order={sort.order}
                     onClick={() => sort.toggle(c.sort, c.lowerIsBetter ? 'asc' : 'desc')}
-                    className="pr-4"
+                    className="pr-3 last:pr-4"
                   />
                 ))}
               </tr>
@@ -127,7 +127,7 @@ export default function GoalieLeaderboard() {
                   {COLUMNS.map((c) => (
                     <td
                       key={c.label}
-                      className={`py-2 pr-4 text-right tabular-nums group-hover:bg-slate-50 ${
+                      className={`py-2 pr-3 text-right tabular-nums last:pr-4 group-hover:bg-slate-50 ${
                         c.sort === sort.key ? 'bg-sky-50/60 font-semibold text-slate-900' : 'text-slate-700'
                       }`}
                     >

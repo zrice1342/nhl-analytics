@@ -1,3 +1,4 @@
+import argparse
 import json
 import time
 from datetime import date, timedelta
@@ -73,29 +74,81 @@ def fetch_shifts(game_id: int) -> dict | None:
     )
 
 
-def game_ids_from_scores(payload: dict) -> list[int]:
+def nhl_games(payload: dict) -> list[dict]:
     # regular season (2) and playoffs (3) only; skip preseason, All-Star, international
-    return [g["id"] for g in payload.get("games", []) if g.get("gameType") in (2, 3)]
+    return [g for g in payload.get("games", []) if g.get("gameType") in (2, 3)]
 
 
-def backfill(start: date, days: int, pause: float = 0.4) -> None:
-    for i in range(days):
-        day = start + timedelta(days=i)
-        scores = fetch_scores(day)
-        time.sleep(pause)
+def is_official(game: dict) -> bool:
+    # "OFF" = final and official; "FINAL" can still get stat corrections
+    return game.get("gameState") == "OFF"
 
-        if not scores:
-            continue
 
-        for game_id in game_ids_from_scores(scores):
-            fetch_boxscore(game_id)
-            fetch_play_by_play(game_id)
-            fetch_shifts(game_id)
+def is_settled(game: dict) -> bool:
+    """Nothing more will happen to this game on this date: official, postponed or cancelled."""
+    return is_official(game) or game.get("gameScheduleState") in ("PPD", "CNCL")
+
+
+def forget(path: Path) -> None:
+    path.unlink(missing_ok=True)
+    path.with_suffix(".meta.json").unlink(missing_ok=True)
+
+
+def fetch_day(day: date, pause: float) -> None:
+    scores = fetch_scores(day)
+    time.sleep(pause)
+    if not scores:
+        return
+
+    games = nhl_games(scores)
+    # Files are never re-downloaded once saved, so a scoreboard saved mid-day would hide
+    # that day's games forever. Keep it only once every game is settled; otherwise drop
+    # it and the next run tries the day again.
+    if not all(is_settled(g) for g in games):
+        forget(RAW / "score" / f"{day.isoformat()}.json")
+        print(f"not final yet: {day} (will retry next run)")
+
+    for game in games:
+        if is_official(game):
+            fetch_boxscore(game["id"])
+            fetch_play_by_play(game["id"])
+            shifts = fetch_shifts(game["id"])
+            # The NHL sometimes has no shift chart for a game (HTTP 200, empty list) and
+            # may publish it later. Don't keep the empty answer, so every run asks again.
+            if shifts is not None and not shifts.get("data"):
+                forget(RAW / "shifts" / f"{game['id']}.json")
+                print(f"no shift data yet: {game['id']} (will retry next run)")
             time.sleep(pause)
 
 
+def season_dates(season: int) -> tuple[date, date]:
+    """First and last day of a season (e.g. 20252026), playoffs included, from the NHL."""
+    resp = httpx.get(f"{STATS}/en/season", params={"cayenneExp": f"id={season}"}, timeout=30.0)
+    resp.raise_for_status()
+    rows = resp.json()["data"]
+    if not rows:
+        raise SystemExit(f"unknown season {season}")
+    return (
+        date.fromisoformat(rows[0]["startDate"][:10]),
+        date.fromisoformat(rows[0]["endDate"][:10]),
+    )
+
+
+def backfill(season: int, pause: float = 0.4) -> None:
+    start, end = season_dates(season)
+    # never today: games still in progress. The nightly run picks yesterday up.
+    end = min(end, date.today() - timedelta(days=1))
+    print(f"season {season}: {start} to {end}")
+    day = start
+    while day <= end:
+        fetch_day(day, pause)
+        day += timedelta(days=1)
+
+
 if __name__ == "__main__":
-    # 2024-25: opening night (Prague) through the Stanley Cup Final.
-    # Already-fetched days are skipped from local files, so this is safe to re-run.
-    start, end = date(2024, 10, 4), date(2025, 6, 17)
-    backfill(start, days=(end - start).days + 1)
+    # Already-fetched days and games are skipped from local files, so this is safe to
+    # re-run; a nightly run only downloads what's new.
+    parser = argparse.ArgumentParser(description="Download a season's raw NHL API data.")
+    parser.add_argument("seasons", nargs="+", type=int, help="e.g. 20252026 20262027")
+    for season in parser.parse_args().seasons:
+        backfill(season)

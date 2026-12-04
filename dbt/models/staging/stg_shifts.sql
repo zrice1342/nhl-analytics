@@ -20,7 +20,7 @@ parsed as (
         game_id,
         (shift->>'id')::bigint                              as shift_id,
         (shift->>'playerId')::int                           as player_id,
-        (shift->>'teamId')::int                             as team_id,
+        {{ franchise_team_id("(shift->>'teamId')::int") }} as team_id,
         (shift->>'period')::smallint                        as period,
         (shift->>'shiftNumber')::smallint                   as shift_number,
         split_part(shift->>'startTime', ':', 1)::int * 60

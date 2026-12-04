@@ -17,8 +17,8 @@ parsed as (
         split_part(goal->>'timeInPeriod', ':', 1)::int * 60
             + split_part(goal->>'timeInPeriod', ':', 2)::int           as period_seconds,
         case
-            when goal->>'teamAbbrev' = game->'homeTeam'->>'abbrev' then (game->'homeTeam'->>'id')::int
-            when goal->>'teamAbbrev' = game->'awayTeam'->>'abbrev' then (game->'awayTeam'->>'id')::int
+            when goal->>'teamAbbrev' = game->'homeTeam'->>'abbrev' then {{ franchise_team_id("(game->'homeTeam'->>'id')::int") }}
+            when goal->>'teamAbbrev' = game->'awayTeam'->>'abbrev' then {{ franchise_team_id("(game->'awayTeam'->>'id')::int") }}
         end                                                            as team_id,
         (goal->>'playerId')::int                                       as scorer_player_id,
         goal->'name'->>'default'                                       as scorer_name,

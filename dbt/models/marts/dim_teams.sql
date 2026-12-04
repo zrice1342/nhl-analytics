@@ -14,10 +14,10 @@ cities as (
     -- the schedule only has nicknames ("Maple Leafs"); play-by-play has the city too
     select distinct on (team_id) team_id, city
     from (
-        select (payload->'homeTeam'->>'id')::int as team_id, payload->'homeTeam'->'placeName'->>'default' as city, game_id
+        select {{ franchise_team_id("(payload->'homeTeam'->>'id')::int") }} as team_id, payload->'homeTeam'->'placeName'->>'default' as city, game_id
         from {{ ref('base_play_by_play') }}
         union all
-        select (payload->'awayTeam'->>'id')::int, payload->'awayTeam'->'placeName'->>'default', game_id
+        select {{ franchise_team_id("(payload->'awayTeam'->>'id')::int") }}, payload->'awayTeam'->'placeName'->>'default', game_id
         from {{ ref('base_play_by_play') }}
     ) t
     where city is not null

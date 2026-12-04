@@ -80,14 +80,16 @@ select
     tg.team_id,
     tg.opponent_team_id,
     tg.is_home,
+    -- the overtime-loss point is a regular-season rule: in the playoffs an overtime
+    -- loss is just a loss (NHL.com playoff standings: L, no OTL, 2 points per win)
     case
         when tg.goals_for > tg.goals_against then 'W'
-        when tg.last_period_type in ('OT', 'SO') then 'OTL'
+        when tg.game_type = 2 and tg.last_period_type in ('OT', 'SO') then 'OTL'
         else 'L'
     end                                         as result,
     case
         when tg.goals_for > tg.goals_against then 2
-        when tg.last_period_type in ('OT', 'SO') then 1
+        when tg.game_type = 2 and tg.last_period_type in ('OT', 'SO') then 1
         else 0
     end                                         as standings_points,
     tg.last_period_type,

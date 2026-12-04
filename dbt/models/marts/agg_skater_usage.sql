@@ -62,25 +62,34 @@ quality as (
     group by 1, 2, 3
 ),
 
-shot_players as (
-    -- every 5v5 shot attempt with the skaters on the ice for it, rated by their quality.
-    -- Weighting by shot attempts is a cheap stand-in for weighting by shared ice time.
+shot_skaters as materialized (
+    -- every 5v5 shot attempt with the skaters on the ice for it.
+    -- `materialized` keeps the planner from joining shots to `quality` on season alone
+    -- before narrowing to the players on the ice: with three seasons its row estimates
+    -- were ~10,000x low and it picked that order (every shot x every player in the
+    -- season, ~250M rows; the build went from 5 minutes to 15+ and counting).
     select
         o.game_id,
         o.event_id,
         o.player_id,
         o.is_shooting_team,
         s.season,
-        s.game_type,
-        q.xgf_pct
+        s.game_type
     from {{ ref('fct_shot_on_ice') }} o
     join {{ ref('fct_shots_xg') }} s
         on s.game_id = o.game_id and s.event_id = o.event_id
-    join quality q
-        on q.player_id = o.player_id and q.season = s.season and q.game_type = s.game_type
     where s.is_5v5
       and not o.is_goalie
-      and q.xgf_pct is not null
+),
+
+shot_players as (
+    -- ...rated by their quality. Weighting by shot attempts is a cheap stand-in for
+    -- weighting by shared ice time.
+    select ss.*, q.xgf_pct
+    from shot_skaters ss
+    join quality q
+        on q.player_id = ss.player_id and q.season = ss.season and q.game_type = ss.game_type
+    where q.xgf_pct is not null
 ),
 
 rated as (

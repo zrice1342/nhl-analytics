@@ -1,6 +1,20 @@
+"""Expected-goals model: P(goal) for every unblocked, non-empty-net shot.
+
+Trained on completed seasons only; the current season is scored by that model, never
+trained on. So:
+  - the current season is an honest out-of-sample test, printed on every run;
+  - xG is settled: the training data only changes when a season ends, and logistic
+    regression gives the same coefficients on the same data, so nightly reruns produce
+    identical numbers and a shot's xG doesn't move as more games are played;
+  - when a new season's games first appear, the previous one joins the training set and
+    every season is rescored once.
+
+    uv run python -m ml.xg.train           # train and evaluate
+    uv run python -m ml.xg.train --write   # ...and overwrite ml.shot_xg
+"""
+
 import argparse
 import os
-from datetime import date
 
 import pandas as pd
 import psycopg
@@ -9,16 +23,16 @@ from sklearn.metrics import log_loss, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-TEST_START = date(2025, 2, 1)
 # trains on and writes to the warehouse; Neon only gets the finished tables (ingest/publish.py)
 WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@localhost:5433/warehouse")
-MODEL_VERSION = "lr-v3"
+MODEL = "lr-v4"
 
 
 TRAINING_QUERY = """
     select
         game_id,
         event_id,
+        season,
         game_date,
         game_type,
         is_goal,
@@ -62,28 +76,33 @@ def train_model(X_train: pd.DataFrame, y_train: pd.Series):
     return model
 
 
-def evaluate(model, X_test, y_test, train_rate: float, game_type: pd.Series) -> None:
-    xg = model.predict_proba(X_test)[:, 1]
+def evaluate(y_test: pd.Series, xg_test, train_rate: float) -> None:
+    """Out-of-sample quality on the current season, against 'every shot = league rate'."""
     baseline = [train_rate] * len(y_test)
+    print(
+        f"log loss  model {log_loss(y_test, xg_test):.4f}  baseline {log_loss(y_test, baseline):.4f}"
+    )
+    print(f"ROC AUC   {roc_auc_score(y_test, xg_test):.3f}")
 
-    print(f"log loss  model {log_loss(y_test, xg):.4f}  baseline {log_loss(y_test, baseline):.4f}")
-    print(f"ROC AUC   {roc_auc_score(y_test, xg):.3f}")
-    print(f"goals {y_test.sum()}  xG {xg.sum():.1f}")
-
-    bins = pd.qcut(xg, 10, duplicates="drop")
-    calib = pd.DataFrame({"xg": xg, "goal": y_test.values}).groupby(bins, observed=True).mean()
+    # calibration: within each tenth of predicted xG, do that many shots actually go in?
+    bins = pd.qcut(xg_test, 10, duplicates="drop")
+    calib = pd.DataFrame({"xg": xg_test, "goal": y_test.values}).groupby(bins, observed=True).mean()
     print(calib.round(3))
 
-    by_type = (
-        pd.DataFrame({"game_type": game_type.values, "goal": y_test.values, "xg": xg})
-        .groupby("game_type")
-        .agg(shots=("goal", "size"), goals=("goal", "sum"), xg=("xg", "sum"))
+
+def by_season(df: pd.DataFrame, xg) -> None:
+    """Goals per xG for every season and game type: 1.00 = the model's scoring rate is right.
+    Completed seasons are in-sample; a drift in the current one would show up here."""
+    table = (
+        df.assign(xg=xg)
+        .groupby(["season", "game_type"])
+        .agg(shots=("is_goal", "size"), goals=("is_goal", "sum"), xg=("xg", "sum"))
     )
-    by_type["goals_per_xg"] = by_type["goals"] / by_type["xg"]
-    print(by_type.round(3))
+    table["goals_per_xg"] = table["goals"] / table["xg"]
+    print(table.round(3))
 
 
-def write_predictions(df: pd.DataFrame, xg) -> None:
+def write_predictions(df: pd.DataFrame, xg, version: str) -> None:
     rows = zip(df["game_id"].tolist(), df["event_id"].tolist(), xg.tolist())
 
     with psycopg.connect(WAREHOUSE_URL, autocommit=True) as conn, conn.transaction():
@@ -92,32 +111,33 @@ def write_predictions(df: pd.DataFrame, xg) -> None:
             "copy ml.shot_xg (game_id, event_id, xg, model_version) from stdin"
         ) as copy:
             for game_id, event_id, p in rows:
-                copy.write_row((game_id, event_id, p, MODEL_VERSION))
+                copy.write_row((game_id, event_id, p, version))
 
-    print(f"wrote {len(df):,} predictions to ml.shot_xg ({MODEL_VERSION})")
+    print(f"wrote {len(df):,} predictions to ml.shot_xg ({version})")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train and evaluate the xG model.")
-    parser.add_argument(
-        "--write",
-        action="store_true",
-        help="refit on all data and overwrite ml.shot_xg",
-    )
+    parser.add_argument("--write", action="store_true", help="overwrite ml.shot_xg")
     args = parser.parse_args()
 
     df = load_shots()
     X = build_features(df)
     y = df["is_goal"].astype(int)
 
-    is_test = df["game_date"] >= TEST_START
-    X_train, X_test = X[~is_test], X[is_test]
-    y_train, y_test = y[~is_test], y[is_test]
+    # the newest season is the one in progress; everything before it is complete
+    current = df["season"].max()
+    is_train = df["season"] < current
+    if not is_train.any():
+        raise SystemExit("need at least one completed season to train on")
+    trained_on = sorted(int(s) for s in df.loc[is_train, "season"].unique())
+    version = f"{MODEL}-thru-{trained_on[-1]}"  # e.g. lr-v4-thru-20252026
+    print(f"train on {trained_on} ({is_train.sum():,} shots), score {current} out of sample")
 
-    model = train_model(X_train, y_train)
-    evaluate(
-        model, X_test, y_test, train_rate=y_train.mean(), game_type=df.loc[is_test, "game_type"]
-    )
+    model = train_model(X[is_train], y[is_train])
+    xg = model.predict_proba(X)[:, 1]
+
+    evaluate(y[~is_train], xg[~is_train.to_numpy()], train_rate=y[is_train].mean())
+    by_season(df, xg)
     if args.write:
-        final_model = train_model(X, y)
-        write_predictions(df, final_model.predict_proba(X)[:, 1])
+        write_predictions(df, xg, version)

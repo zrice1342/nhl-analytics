@@ -14,7 +14,7 @@ select
 from latest_fetch l
 cross join lateral (
     values
-        (true,  (l.payload->'homeTeam'->>'id')::int, l.payload->'playerByGameStats'->'homeTeam'),
-        (false, (l.payload->'awayTeam'->>'id')::int, l.payload->'playerByGameStats'->'awayTeam')
+        (true,  {{ franchise_team_id("(l.payload->'homeTeam'->>'id')::int") }}, l.payload->'playerByGameStats'->'homeTeam'),
+        (false, {{ franchise_team_id("(l.payload->'awayTeam'->>'id')::int") }}, l.payload->'playerByGameStats'->'awayTeam')
 ) as s(is_home, team_id, players)
 where l.rn = 1
