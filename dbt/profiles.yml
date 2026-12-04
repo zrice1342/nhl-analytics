@@ -1,5 +1,5 @@
 nhl:
-  target: dev
+  target: warehouse
   outputs:
     dev:
       type: postgres

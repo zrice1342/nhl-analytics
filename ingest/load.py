@@ -27,7 +27,8 @@ SOURCES = [
 ]
 
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+# raw data loads into the warehouse (local Docker or CI), never Neon; see ingest/publish.py
+WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@localhost:5433/warehouse")
 
 
 def data_files(folder: Path) -> list[Path]:
@@ -97,7 +98,7 @@ def load_dir(
 
 
 def main() -> None:
-    with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
+    with psycopg.connect(WAREHOUSE_URL, autocommit=True) as conn:
         for table, key_column, parse_key in SOURCES:
             load_dir(conn, table, key_column, parse_key)
 

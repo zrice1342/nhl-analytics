@@ -10,7 +10,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 TEST_START = date(2025, 2, 1)
-DATABASE_URL = os.environ["DATABASE_URL"]
+# trains on and writes to the warehouse; Neon only gets the finished tables (ingest/publish.py)
+WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@localhost:5433/warehouse")
 MODEL_VERSION = "lr-v3"
 
 
@@ -33,7 +34,7 @@ TRAINING_QUERY = """
 
 
 def load_shots() -> pd.DataFrame:
-    with psycopg.connect(DATABASE_URL) as conn:
+    with psycopg.connect(WAREHOUSE_URL) as conn:
         cur = conn.execute(TRAINING_QUERY)
         rows = cur.fetchall()
         columns = [c.name for c in cur.description]
@@ -85,7 +86,7 @@ def evaluate(model, X_test, y_test, train_rate: float, game_type: pd.Series) -> 
 def write_predictions(df: pd.DataFrame, xg) -> None:
     rows = zip(df["game_id"].tolist(), df["event_id"].tolist(), xg.tolist())
 
-    with psycopg.connect(DATABASE_URL, autocommit=True) as conn, conn.transaction():
+    with psycopg.connect(WAREHOUSE_URL, autocommit=True) as conn, conn.transaction():
         conn.execute("truncate ml.shot_xg")
         with conn.cursor().copy(
             "copy ml.shot_xg (game_id, event_id, xg, model_version) from stdin"
