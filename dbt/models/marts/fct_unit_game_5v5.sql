@@ -65,78 +65,18 @@ shot_units as (
     group by game_id, team_id, unit_type, player_ids
 ),
 
--- 5v5 time together. Cut each team-period into elementary intervals at every shift
--- start/end and situation change; within an interval nobody changes, so the sorted
--- set of skaters on the ice is constant. Sum interval lengths per unit.
-skater_shifts as (
-    select sh.game_id, sh.period, sh.team_id, sh.player_id, sh.start_seconds, sh.end_seconds, sk.is_forward
-    from {{ ref('stg_shifts') }} sh
-    join {{ ref('fct_skater_game_stats') }} sk          -- skaters only: drops goalies
-        on sk.game_id = sh.game_id and sk.player_id = sh.player_id
-    where sh.end_seconds > sh.start_seconds
-),
-
-boundaries as (
-    select game_id, period, team_id, start_seconds as t from skater_shifts
-    union
-    select game_id, period, team_id, end_seconds from skater_shifts
-    union
-    select seg.game_id, seg.period, tm.team_id, v.t
-    from {{ ref('fct_situation_segments') }} seg
-    join (select distinct game_id, team_id from skater_shifts) tm
-        on tm.game_id = seg.game_id
-    cross join lateral (values (seg.start_seconds), (seg.end_seconds)) v(t)
-),
-
-intervals as (
-    select
-        game_id,
-        period,
-        team_id,
-        t                                                                   as start_seconds,
-        lead(t) over (partition by game_id, period, team_id order by t)    as end_seconds
-    from boundaries
-),
-
-intervals_5v5 as (
-    select i.*
-    from intervals i
-    join {{ ref('fct_situation_segments') }} seg
-        on  seg.game_id = i.game_id
-        and seg.period  = i.period
-        and seg.is_5v5
-        and seg.start_seconds <= i.start_seconds
-        and i.end_seconds     <= seg.end_seconds
-),
-
-on_ice as (
-    select
-        i.game_id,
-        i.team_id,
-        i.end_seconds - i.start_seconds                                             as duration_seconds,
-        array_agg(s.player_id order by s.player_id) filter (where s.is_forward)     as forward_ids,
-        array_agg(s.player_id order by s.player_id) filter (where not s.is_forward) as defense_ids
-    from intervals_5v5 i
-    join skater_shifts s
-        on  s.game_id = i.game_id
-        and s.period  = i.period
-        and s.team_id = i.team_id
-        and s.start_seconds <= i.start_seconds
-        and i.end_seconds   <= s.end_seconds
-    group by i.game_id, i.team_id, i.period, i.start_seconds, i.end_seconds
-),
-
+-- 5v5 time together, from the shared on-ice intervals (see fct_on_ice_intervals)
 toi_units as (
     select game_id, team_id, 'F' as unit_type, forward_ids as player_ids, sum(duration_seconds) as toi_5v5_seconds
-    from on_ice
-    where cardinality(forward_ids) = 3
+    from {{ ref('fct_on_ice_intervals') }}
+    where situation = '5v5' and cardinality(forward_ids) = 3
     group by 1, 2, 3, 4
 
     union all
 
     select game_id, team_id, 'D', defense_ids, sum(duration_seconds)
-    from on_ice
-    where cardinality(defense_ids) = 2
+    from {{ ref('fct_on_ice_intervals') }}
+    where situation = '5v5' and cardinality(defense_ids) = 2
     group by 1, 2, 3, 4
 )
 

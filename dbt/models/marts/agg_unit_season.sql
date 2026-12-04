@@ -1,6 +1,20 @@
--- Season totals per line (3 forwards) and defence pair at 5v5. Units with under a
--- minute together all season are dropped: they are line-change fragments, not lines.
-with units as (
+-- Season totals per unit: 5v5 forward lines (F) and defence pairs (D), plus
+-- power-play (PP) and penalty-kill (PK) units. Units with under a minute together
+-- all season are dropped: they are line-change fragments, not real units.
+with unit_games as (
+    select game_id, season, game_type, team_id, unit_type, unit_key, player_ids,
+           toi_5v5_seconds as toi_seconds, cf_5v5 as cf, ca_5v5 as ca, gf_5v5 as gf, ga_5v5 as ga,
+           xgf_5v5 as xgf, xga_5v5 as xga
+    from {{ ref('fct_unit_game_5v5') }}
+
+    union all
+
+    select game_id, season, game_type, team_id, unit_type, unit_key, player_ids,
+           toi_seconds, cf, ca, gf, ga, xgf, xga
+    from {{ ref('fct_unit_game_special') }}
+),
+
+units as (
     select
         team_id,
         season,
@@ -8,21 +22,21 @@ with units as (
         unit_type,
         unit_key,
         player_ids,
-        count(*) filter (where toi_5v5_seconds > 0)     as gp,
-        sum(toi_5v5_seconds)                            as toi_5v5_seconds,
-        sum(cf_5v5)                                     as cf_5v5,
-        sum(ca_5v5)                                     as ca_5v5,
-        sum(gf_5v5)                                     as gf_5v5,
-        sum(ga_5v5)                                     as ga_5v5,
-        sum(xgf_5v5)                                    as xgf_5v5,
-        sum(xga_5v5)                                    as xga_5v5
-    from {{ ref('fct_unit_game_5v5') }}
+        count(*) filter (where toi_seconds > 0)     as gp,
+        sum(toi_seconds)                            as toi_seconds,
+        sum(cf)                                     as cf,
+        sum(ca)                                     as ca,
+        sum(gf)                                     as gf,
+        sum(ga)                                     as ga,
+        sum(xgf)                                    as xgf,
+        sum(xga)                                    as xga
+    from unit_games
     group by 1, 2, 3, 4, 5, 6
-    having sum(toi_5v5_seconds) >= 60
+    having sum(toi_seconds) >= 60
 ),
 
 players as (
-    -- display order: LW, C, RW for lines; then name
+    -- display order: LW, C, RW, then D; then name
     select
         u.team_id, u.season, u.game_type, u.unit_type, u.unit_key,
         jsonb_agg(
@@ -39,24 +53,27 @@ select
     u.team_id,
     u.season,
     u.game_type,
-    t.abbrev                                                        as team_abbrev,
+    t.abbrev                                                    as team_abbrev,
     u.unit_type,
+    case u.unit_type when 'PP' then 'pp' when 'PK' then 'pk' else '5v5' end as situation,
     u.unit_key,
     u.player_ids,
     p.players,
     u.gp,
-    u.toi_5v5_seconds,
-    u.cf_5v5,
-    u.ca_5v5,
-    u.gf_5v5,
-    u.ga_5v5,
-    u.xgf_5v5,
-    u.xga_5v5,
-    (u.cf_5v5::float / nullif(u.cf_5v5 + u.ca_5v5, 0))              as cf_pct_5v5,
-    (u.xgf_5v5 / nullif(u.xgf_5v5 + u.xga_5v5, 0))::float           as xgf_pct_5v5,
-    (u.gf_5v5::float / nullif(u.gf_5v5 + u.ga_5v5, 0))              as gf_pct_5v5,
-    (3600.0 * u.xgf_5v5 / nullif(u.toi_5v5_seconds, 0))::float      as xgf_per60_5v5,
-    (3600.0 * u.xga_5v5 / nullif(u.toi_5v5_seconds, 0))::float      as xga_per60_5v5
+    u.toi_seconds,
+    u.cf,
+    u.ca,
+    u.gf,
+    u.ga,
+    u.xgf,
+    u.xga,
+    (u.cf::float / nullif(u.cf + u.ca, 0))                      as cf_pct,
+    (u.xgf / nullif(u.xgf + u.xga, 0))::float                   as xgf_pct,
+    (u.gf::float / nullif(u.gf + u.ga, 0))                      as gf_pct,
+    (3600.0 * u.xgf / nullif(u.toi_seconds, 0))::float          as xgf_per60,
+    (3600.0 * u.xga / nullif(u.toi_seconds, 0))::float          as xga_per60,
+    (3600.0 * u.gf  / nullif(u.toi_seconds, 0))::float          as gf_per60,
+    (3600.0 * u.ga  / nullif(u.toi_seconds, 0))::float          as ga_per60
 from units u
 join players p
     on  p.team_id = u.team_id and p.season = u.season and p.game_type = u.game_type

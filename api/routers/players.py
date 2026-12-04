@@ -2,7 +2,15 @@ from fastapi import APIRouter, HTTPException
 from psycopg import sql
 
 from api.db import pool
-from api.schemas import GameType, Player, PlayerGame, PlayerSeason, PlayerShot, UnitSeason
+from api.schemas import (
+    GameType,
+    Player,
+    PlayerGame,
+    PlayerSeason,
+    PlayerShot,
+    PlayerSituation,
+    UnitSeason,
+)
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -150,8 +158,34 @@ def list_player_linemates(
         where %s = any(player_ids)
           and season = %s
           and game_type = %s
-        order by toi_5v5_seconds desc, unit_key
+          and unit_type in ('F', 'D')
+        order by toi_seconds desc, unit_key
     """).format(columns=sql.SQL(", ").join(map(sql.Identifier, UnitSeason.model_fields)))
+
+    with pool.connection() as conn:
+        exists = conn.execute(
+            "select 1 from analytics_marts.dim_players where player_id = %s",
+            (player_id,),
+        ).fetchone()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        return conn.execute(query, (player_id, season, game_type)).fetchall()
+
+
+@router.get("/{player_id}/situations")
+def list_player_situations(
+    player_id: int, season: int = 20242025, game_type: GameType = 2
+) -> list[PlayerSituation]:
+    """Season stats split by situation: all, 5v5, power play, penalty kill, other."""
+    query = sql.SQL("""
+        select {columns}
+        from analytics_marts.agg_skater_season_situation
+        where player_id = %s
+          and season = %s
+          and game_type = %s
+        order by array_position(array['all', '5v5', 'pp', 'pk', 'other'], situation)
+    """).format(columns=sql.SQL(", ").join(map(sql.Identifier, PlayerSituation.model_fields)))
 
     with pool.connection() as conn:
         exists = conn.execute(

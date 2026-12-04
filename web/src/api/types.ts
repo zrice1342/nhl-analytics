@@ -139,22 +139,54 @@ export interface UnitPlayer {
 export interface UnitSeason {
   team_id: number
   team_abbrev: string
-  unit_type: 'F' | 'D'
+  unit_type: 'F' | 'D' | 'PP' | 'PK'
+  situation: '5v5' | 'pp' | 'pk'
   unit_key: string
   players: UnitPlayer[]
   gp: number
-  toi_5v5_seconds: number
-  cf_5v5: number
-  ca_5v5: number
-  gf_5v5: number
-  ga_5v5: number
-  xgf_5v5: number
-  xga_5v5: number
-  cf_pct_5v5: number | null
-  xgf_pct_5v5: number | null
-  gf_pct_5v5: number | null
-  xgf_per60_5v5: number | null
-  xga_per60_5v5: number | null
+  toi_seconds: number
+  cf: number
+  ca: number
+  gf: number
+  ga: number
+  xgf: number
+  xga: number
+  cf_pct: number | null
+  xgf_pct: number | null
+  gf_pct: number | null
+  xgf_per60: number | null
+  xga_per60: number | null
+  gf_per60: number | null
+  ga_per60: number | null
+}
+
+export type Situation = 'all' | '5v5' | 'pp' | 'pk' | 'other'
+
+export interface PlayerSituation {
+  situation: Situation
+  gp: number
+  goals: number
+  primary_assists: number
+  secondary_assists: number
+  points: number
+  individual_fenwick: number
+  ixg: number
+  toi_seconds: number
+  cf: number | null
+  ca: number | null
+  gf: number | null
+  ga: number | null
+  xgf: number | null
+  xga: number | null
+  points_per60: number | null
+  goals_per60: number | null
+  primary_assists_per60: number | null
+  ixg_per60: number | null
+  xgf_per60: number | null
+  xga_per60: number | null
+  ca_per60: number | null
+  cf_pct: number | null
+  xgf_pct: number | null
 }
 
 export interface ShotBin {

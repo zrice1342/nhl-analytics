@@ -112,6 +112,10 @@ select
     end                                                             as strength_state,
     shooter_skaters = 5 and defender_skaters = 5
         and shooter_goalie_in_net = 1 and defender_goalie_in_net = 1 as is_5v5,
+    shooter_goalie_in_net,
+    defender_goalie_in_net,
+    {{ team_situation('shooter_skaters', 'defender_skaters', 'shooter_goalie_in_net', 'defender_goalie_in_net') }}
+                                                                    as shooter_situation,
 
     -- location (null for blocked shots: coords are the block, not the shot)
     x_norm,

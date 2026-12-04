@@ -182,24 +182,59 @@ class UnitPlayer(BaseModel):
 
 
 class UnitSeason(BaseModel):
+    """A 5v5 forward line (F) or defence pair (D), or a power-play (PP) / penalty-kill (PK) unit."""
+
     team_id: int
     team_abbrev: str
-    unit_type: Literal["F", "D"]
+    unit_type: Literal["F", "D", "PP", "PK"]
+    situation: Literal["5v5", "pp", "pk"]
     unit_key: str
     players: list[UnitPlayer]
     gp: int
-    toi_5v5_seconds: int
-    cf_5v5: int
-    ca_5v5: int
-    gf_5v5: int
-    ga_5v5: int
-    xgf_5v5: float
-    xga_5v5: float
-    cf_pct_5v5: float | None
-    xgf_pct_5v5: float | None
-    gf_pct_5v5: float | None
-    xgf_per60_5v5: float | None
-    xga_per60_5v5: float | None
+    toi_seconds: int
+    cf: int
+    ca: int
+    gf: int
+    ga: int
+    xgf: float
+    xga: float
+    cf_pct: float | None
+    xgf_pct: float | None
+    gf_pct: float | None
+    xgf_per60: float | None
+    xga_per60: float | None
+    gf_per60: float | None
+    ga_per60: float | None
+
+
+Situation = Literal["all", "5v5", "pp", "pk", "other"]
+
+
+class PlayerSituation(BaseModel):
+    situation: Situation
+    gp: int
+    goals: int
+    primary_assists: int
+    secondary_assists: int
+    points: int
+    individual_fenwick: int
+    ixg: float
+    toi_seconds: int
+    cf: int | None
+    ca: int | None
+    gf: int | None
+    ga: int | None
+    xgf: float | None
+    xga: float | None
+    points_per60: float | None
+    goals_per60: float | None
+    primary_assists_per60: float | None
+    ixg_per60: float | None
+    xgf_per60: float | None
+    xga_per60: float | None
+    ca_per60: float | None
+    cf_pct: float | None
+    xgf_pct: float | None
 
 
 class ShotBin(BaseModel):

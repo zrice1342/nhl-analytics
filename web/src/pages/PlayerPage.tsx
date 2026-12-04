@@ -6,6 +6,7 @@ import GameTypeToggle from '../components/GameTypeToggle'
 import PlayerGameLog from '../components/PlayerGameLog'
 import PlayerLinemates from '../components/PlayerLinemates'
 import PlayerSeasonCard from '../components/PlayerSeasonCard'
+import PlayerSituations from '../components/PlayerSituations'
 import PlayerShotMap from '../components/PlayerShotMap'
 import PlayerXgfChart from '../components/PlayerXgfChart'
 import Tabs from '../components/Tabs'
@@ -76,6 +77,7 @@ export default function PlayerPage() {
         {tab === 'overview' && (
           <>
             <PlayerSeasonCard playerId={id} gameType={gameType} />
+            <PlayerSituations playerId={id} gameType={gameType} />
             <div className="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
               <PlayerShotMap playerId={id} gameType={gameType} />
               <PlayerXgfChart playerId={id} gameType={gameType} />

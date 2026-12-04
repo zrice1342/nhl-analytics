@@ -16,56 +16,88 @@ interface Column {
   render: (u: UnitSeason) => string | number
 }
 
-const COLUMNS: Column[] = [
-  { key: 'gp', label: 'GP', description: GLOSSARY.unitGp, value: (u) => u.gp, render: (u) => u.gp },
-  {
-    key: 'toi',
-    label: 'TOI',
-    description: GLOSSARY.unitToi,
-    value: (u) => u.toi_5v5_seconds,
-    render: (u) => Math.round(u.toi_5v5_seconds / 60),
-  },
-  { key: 'cf', label: 'CF%', description: GLOSSARY.unitCf, value: (u) => u.cf_pct_5v5, render: (u) => pct(u.cf_pct_5v5) },
-  { key: 'xgf', label: 'xGF%', description: GLOSSARY.unitXgf, value: (u) => u.xgf_pct_5v5, render: (u) => pct(u.xgf_pct_5v5) },
+const GP: Column = { key: 'gp', label: 'GP', description: GLOSSARY.unitGp, value: (u) => u.gp, render: (u) => u.gp }
+const TOI: Column = {
+  key: 'toi',
+  label: 'TOI',
+  description: GLOSSARY.unitToi,
+  value: (u) => u.toi_seconds,
+  render: (u) => Math.round(u.toi_seconds / 60),
+}
+
+// 5v5 lines and pairs: shares tell you who controls play
+const EVEN_STRENGTH: Column[] = [
+  GP,
+  TOI,
+  { key: 'cf', label: 'CF%', description: GLOSSARY.unitCf, value: (u) => u.cf_pct, render: (u) => pct(u.cf_pct) },
+  { key: 'xgf', label: 'xGF%', description: GLOSSARY.unitXgf, value: (u) => u.xgf_pct, render: (u) => pct(u.xgf_pct) },
   {
     key: 'goals',
     label: 'GF–GA',
     description: GLOSSARY.unitGoals,
-    // sort by goal differential
-    value: (u) => u.gf_5v5 - u.ga_5v5,
-    render: (u) => `${u.gf_5v5}–${u.ga_5v5}`,
+    value: (u) => u.gf - u.ga,
+    render: (u) => `${u.gf}–${u.ga}`,
   },
-  {
-    key: 'xgf60',
-    label: 'xGF/60',
-    description: GLOSSARY.unitXgfPer60,
-    value: (u) => u.xgf_per60_5v5,
-    render: (u) => dec(u.xgf_per60_5v5),
-  },
+  { key: 'xgf60', label: 'xGF/60', description: GLOSSARY.unitXgfPer60, value: (u) => u.xgf_per60, render: (u) => dec(u.xgf_per60) },
   {
     key: 'xga60',
     label: 'xGA/60',
     description: GLOSSARY.unitXgaPer60,
-    // lower is better, so the first click shows the stingiest units
-    firstOrder: 'asc',
-    value: (u) => u.xga_per60_5v5,
-    render: (u) => dec(u.xga_per60_5v5),
+    firstOrder: 'asc', // lower is better
+    value: (u) => u.xga_per60,
+    render: (u) => dec(u.xga_per60),
   },
 ]
+
+// on a power play the share is always lopsided; what matters is how much it creates
+const POWER_PLAY: Column[] = [
+  GP,
+  TOI,
+  { key: 'gf', label: 'GF', description: GLOSSARY.ppUnitGoals, value: (u) => u.gf, render: (u) => u.gf },
+  { key: 'gf60', label: 'GF/60', description: GLOSSARY.ppUnitGoalsPer60, value: (u) => u.gf_per60, render: (u) => dec(u.gf_per60) },
+  { key: 'xgf60', label: 'xGF/60', description: GLOSSARY.ppUnitXgfPer60, value: (u) => u.xgf_per60, render: (u) => dec(u.xgf_per60) },
+]
+
+// on a penalty kill, what matters is how little it allows
+const PENALTY_KILL: Column[] = [
+  GP,
+  TOI,
+  { key: 'ga', label: 'GA', description: GLOSSARY.pkUnitGoals, firstOrder: 'asc', value: (u) => u.ga, render: (u) => u.ga },
+  {
+    key: 'ga60',
+    label: 'GA/60',
+    description: GLOSSARY.pkUnitGoalsPer60,
+    firstOrder: 'asc',
+    value: (u) => u.ga_per60,
+    render: (u) => dec(u.ga_per60),
+  },
+  {
+    key: 'xga60',
+    label: 'xGA/60',
+    description: GLOSSARY.pkUnitXgaPer60,
+    firstOrder: 'asc',
+    value: (u) => u.xga_per60,
+    render: (u) => dec(u.xga_per60),
+  },
+]
+
+const COLUMNS_BY_VARIANT = { '5v5': EVEN_STRENGTH, pp: POWER_PLAY, pk: PENALTY_KILL }
 
 interface UnitTableProps {
   units: UnitSeason[]
   gameType: GameType
+  variant?: keyof typeof COLUMNS_BY_VARIANT
   /** on a player page, show only his linemates, not himself */
   hidePlayerId?: number
   emptyText: string
 }
 
-export default function UnitTable({ units, gameType, hidePlayerId, emptyText }: UnitTableProps) {
+export default function UnitTable({ units, gameType, variant = '5v5', hidePlayerId, emptyText }: UnitTableProps) {
   const sort = useSort<string>('toi')
+  const columns = COLUMNS_BY_VARIANT[variant]
   if (units.length === 0) return <p className="px-5 pb-5 text-sm text-slate-500">{emptyText}</p>
 
-  const active = COLUMNS.find((c) => c.key === sort.key) ?? COLUMNS[1]
+  const active = columns.find((c) => c.key === sort.key) ?? TOI
   const rows = sortRows(units, active.value, sort.order)
 
   return (
@@ -74,7 +106,7 @@ export default function UnitTable({ units, gameType, hidePlayerId, emptyText }: 
         <thead>
           <tr className="border-y border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <th className="py-2.5 pl-5 pr-4 font-medium">{hidePlayerId ? 'With' : 'Players'}</th>
-            {COLUMNS.map((c) => (
+            {columns.map((c) => (
               <SortableTh
                 key={c.key}
                 label={c.label}
@@ -102,10 +134,11 @@ export default function UnitTable({ units, gameType, hidePlayerId, emptyText }: 
                       >
                         {p.player_name}
                       </Link>
+                      {(variant !== '5v5') && p.position === 'D' && <span className="ml-1 text-xs text-slate-400">D</span>}
                     </span>
                   ))}
               </td>
-              {COLUMNS.map((c) => (
+              {columns.map((c) => (
                 <td
                   key={c.key}
                   className={`py-2 pr-5 text-right tabular-nums text-slate-700 ${c.key === active.key ? 'bg-sky-50/60' : ''}`}

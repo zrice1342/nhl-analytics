@@ -95,17 +95,17 @@ def list_team_lines(
     team_id: int,
     season: int = 20242025,
     game_type: GameType = 2,
-    unit_type: Literal["F", "D"] | None = None,
-    min_toi_5v5_minutes: Annotated[int, Query(ge=0)] = 0,
+    unit_type: Literal["F", "D", "PP", "PK"] | None = None,
+    min_toi_minutes: Annotated[int, Query(ge=0)] = 0,
 ) -> list[UnitSeason]:
-    """5v5 forward lines and defence pairs, most-used first."""
+    """5v5 lines (F) and pairs (D), power-play (PP) and penalty-kill (PK) units, most-used first."""
     conditions = [
         sql.SQL("team_id = %s"),
         sql.SQL("season = %s"),
         sql.SQL("game_type = %s"),
-        sql.SQL("toi_5v5_seconds >= %s"),
+        sql.SQL("toi_seconds >= %s"),
     ]
-    params: list = [team_id, season, game_type, min_toi_5v5_minutes * 60]
+    params: list = [team_id, season, game_type, min_toi_minutes * 60]
     if unit_type is not None:
         conditions.append(sql.SQL("unit_type = %s"))
         params.append(unit_type)
@@ -114,7 +114,7 @@ def list_team_lines(
         select {columns}
         from analytics_marts.agg_unit_season
         where {where}
-        order by toi_5v5_seconds desc, unit_key
+        order by toi_seconds desc, unit_key
     """).format(columns=UNIT_COLUMNS, where=sql.SQL(" and ").join(conditions))
 
     with pool.connection() as conn:

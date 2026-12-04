@@ -48,10 +48,34 @@ export const GLOSSARY = {
 
   // ---- lines and pairs ----
   unitGp: 'Games this group played together.',
-  unitToi: 'Minutes this group spent on the ice together at 5-on-5.',
+  unitToi: 'Minutes this group spent on the ice together in this situation.',
   unitCf: 'With this group on the ice at 5-on-5, the share of shot attempts their team takes. Over 50% is good.',
   unitXgf: 'With this group on the ice at 5-on-5, their team’s share of expected goals. Over 50% means better chances than they allow.',
   unitGoals: 'Goals scored – goals allowed with this group on the ice at 5-on-5.',
   unitXgfPer60: 'Expected goals created per 60 minutes together. Higher means more dangerous chances.',
   unitXgaPer60: 'Expected goals allowed per 60 minutes together. Lower means better defence.',
+
+  // ---- power-play / penalty-kill units ----
+  ppUnitGoals: 'Power-play goals scored with this unit on the ice.',
+  ppUnitGoalsPer60: 'Power-play goals per 60 minutes together. Goals are rare, so this jumps around more than xGF/60.',
+  ppUnitXgfPer60: 'Expected goals created per 60 minutes of power play together. The best single measure of a power-play unit.',
+  pkUnitGoals: 'Power-play goals allowed with this unit on the ice.',
+  pkUnitGoalsPer60: 'Goals allowed per 60 minutes of penalty kill together. Lower is better, but jumpy: goals are rare.',
+  pkUnitXgaPer60: 'Expected goals allowed per 60 minutes of penalty kill together. Lower is better. The best single measure of a PK unit.',
+
+  // ---- player, by situation ----
+  sit5v5: 'Full strength: 5 skaters a side, both goalies in. Most of the game.',
+  sitPp: 'Power play: his team has more skaters because the other team took a penalty.',
+  sitPk: 'Penalty kill: his team is short a skater because of its own penalty.',
+  sitOther: '4-on-4, 3-on-3 overtime, and time with a goalie pulled for an extra skater.',
+  sitToi: 'Total minutes he played in this situation.',
+  primaryAssists:
+    'Primary assists: the last pass before a goal. A better sign of playmaking than second assists, which are often luck.',
+  sitPointsPer60: 'Points per 60 minutes in this situation. Compares players fairly even if one gets more power-play time.',
+  sitIxgPer60: 'Expected goals from his own shots per 60 minutes: how often he gets good scoring chances.',
+  sitXgf:
+    'His team’s share of expected goals with him on the ice in this situation. Power-play numbers are always high, so compare players within the same row.',
+  onIceXgfPer60: 'Expected goals his team creates per 60 minutes with him on the ice. Higher is better.',
+  onIceXgaPer60:
+    'Expected goals his team allows per 60 minutes with him on the ice. Lower is better: the simplest good defensive number.',
 } as const

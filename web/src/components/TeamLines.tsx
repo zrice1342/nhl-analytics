@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getJson } from '../api/client'
 import type { GameType, UnitSeason } from '../api/types'
+import { useUnits } from '../hooks/useUnits'
 import Card from './Card'
 import UnitTable from './UnitTable'
 
@@ -11,16 +10,9 @@ export default function TeamLines({ teamId, gameType }: { teamId: number; gameTy
   const defaultMin = gameType === 3 ? 10 : 30
   const minToi = minToiInput === '' ? defaultMin : Math.max(0, Math.floor(Number(minToiInput) || 0))
 
-  const { data: units, error, isPending } = useQuery({
-    queryKey: ['team', teamId, 'lines', gameType, minToi],
-    queryFn: ({ signal }) =>
-      getJson<UnitSeason[]>(
-        `/teams/${teamId}/lines`,
-        { game_type: gameType, min_toi_5v5_minutes: minToi },
-        signal,
-      ),
-    placeholderData: keepPreviousData,
-  })
+  const even = useUnits(teamId, gameType, minToi)
+
+  if (even.error) return <p className="text-red-600">Failed to load lines: {even.error.message}</p>
 
   const filter = (
     <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -38,30 +30,19 @@ export default function TeamLines({ teamId, gameType }: { teamId: number; gameTy
     </label>
   )
 
-  if (error) return <p className="text-red-600">Failed to load lines: {error.message}</p>
-
-  const forwards = units?.filter((u) => u.unit_type === 'F') ?? []
-  const defence = units?.filter((u) => u.unit_type === 'D') ?? []
+  const byType = (data: UnitSeason[] | undefined, type: UnitSeason['unit_type']) => data?.filter((u) => u.unit_type === type) ?? []
+  const loading = <p className="px-5 pb-5 text-sm text-slate-500">Loading…</p>
 
   return (
     <div className="space-y-6">
-      <Card
-        flush
-        title="Forward lines"
-        subtitle="5v5 trios by time on ice together, from NHL shift data"
-        actions={filter}
-      >
-        {isPending ? (
-          <p className="px-5 pb-5 text-sm text-slate-500">Loading lines…</p>
-        ) : (
-          <UnitTable units={forwards} gameType={gameType} emptyText={`No line has ${minToi}+ minutes together.`} />
+      <Card flush title="Forward lines" subtitle="5-on-5 trios by time on ice together, from NHL shift data" actions={filter}>
+        {even.isPending ? loading : (
+          <UnitTable units={byType(even.data, 'F')} gameType={gameType} emptyText={`No line has ${minToi}+ minutes together.`} />
         )}
       </Card>
-      <Card flush title="Defence pairs" subtitle="5v5 pairs by time on ice together">
-        {isPending ? (
-          <p className="px-5 pb-5 text-sm text-slate-500">Loading pairs…</p>
-        ) : (
-          <UnitTable units={defence} gameType={gameType} emptyText={`No pair has ${minToi}+ minutes together.`} />
+      <Card flush title="Defence pairs" subtitle="5-on-5 pairs by time on ice together">
+        {even.isPending ? loading : (
+          <UnitTable units={byType(even.data, 'D')} gameType={gameType} emptyText={`No pair has ${minToi}+ minutes together.`} />
         )}
       </Card>
     </div>

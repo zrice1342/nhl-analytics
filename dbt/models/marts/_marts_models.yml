@@ -284,3 +284,25 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "x_bin between 25 and 95 and y_bin between -45 and 40"
+  - name: fct_unit_game_special
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, team_id, unit_type, unit_key]
+    columns:
+      - name: unit_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['PP', 'PK']
+  - name: agg_skater_season_situation
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [player_id, season, game_type, situation]
+    columns:
+      - name: situation
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['all', '5v5', 'pp', 'pk', 'other']

@@ -201,15 +201,19 @@ def test_team_seasons_and_404(client):
 
 
 def test_team_lines_shape_and_filter(client):
-    params = {"season": 20242025, "game_type": 2, "min_toi_5v5_minutes": 50}
-    lines = client.get("/teams/22/lines", params=params).json()
-    assert lines, "expected at least one unit"
-    assert all(len(u["players"]) == (3 if u["unit_type"] == "F" else 2) for u in lines)
-    assert all(u["toi_5v5_seconds"] >= 50 * 60 for u in lines)
-    tois = [u["toi_5v5_seconds"] for u in lines]
+    params = {"season": 20242025, "game_type": 2, "min_toi_minutes": 50}
+    units = client.get("/teams/22/lines", params=params).json()
+    # PK units fragment far more than lines (Edmonton's top PK unit: ~44 min), so check
+    # that every unit type exists at a lower threshold
+    low = client.get("/teams/22/lines", params={**params, "min_toi_minutes": 10}).json()
+    assert {u["unit_type"] for u in low} == {"F", "D", "PP", "PK"}
+    sizes = {"F": {3}, "D": {2}, "PP": {3, 4, 5}, "PK": {3, 4, 5}}
+    assert all(len(u["players"]) in sizes[u["unit_type"]] for u in units)
+    assert all(u["toi_seconds"] >= 50 * 60 for u in units)
+    tois = [u["toi_seconds"] for u in units]
     assert tois == sorted(tois, reverse=True)
-    forwards = client.get("/teams/22/lines", params={**params, "unit_type": "F"}).json()
-    assert forwards and all(u["unit_type"] == "F" for u in forwards)
+    pp = client.get("/teams/22/lines", params={**params, "unit_type": "PP"}).json()
+    assert pp and all(u["unit_type"] == "PP" and u["situation"] == "pp" for u in pp)
 
 
 def test_player_linemates_include_player(client):
@@ -250,3 +254,17 @@ def test_team_games_match_season_totals(client):
     dates = [g["game_date"] for g in games]
     assert dates == sorted(dates)
     assert client.get("/teams/1234/games").status_code == 404
+
+
+def test_player_situations_add_up(client):
+    params = {"season": 20242025, "game_type": 2}
+    r = client.get("/players/8478402/situations", params=params)
+    assert r.status_code == 200
+    rows = {row["situation"]: row for row in r.json()}
+    assert list(rows) == ["all", "5v5", "pp", "pk", "other"]
+    parts = [rows[s] for s in ("5v5", "pp", "pk", "other")]
+    for stat in ("goals", "primary_assists", "points", "toi_seconds"):
+        assert rows["all"][stat] == sum(p[stat] for p in parts), stat
+    season = next(s for s in client.get("/players/8478402/seasons").json() if s["game_type"] == 2)
+    assert rows["all"]["points"] == season["points"]
+    assert client.get("/players/1/situations").status_code == 404
