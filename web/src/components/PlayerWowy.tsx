@@ -1,0 +1,149 @@
+import type { ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { getJson } from '../api/client'
+import type { GameType, SortOrder, Wowy } from '../api/types'
+import { pct, toi } from '../format'
+import { GLOSSARY } from '../glossary'
+import { gameTypeSearch } from '../hooks/useGameType'
+import { useSort } from '../hooks/useSort'
+import { sortRows, type SortValue } from '../sort'
+import Card from './Card'
+import SortableTh from './SortableTh'
+
+/** xGF% with a small coloured difference vs "together": blue = better apart, red = worse */
+function Apart({ value, together, seconds }: { value: number | null; together: number | null; seconds: number }) {
+  if (value === null || seconds < 60 * 30) return <span className="text-slate-400">–</span>
+  const diff = together === null ? null : value - together
+  return (
+    <>
+      {pct(value)}
+      {diff !== null && (
+        <span className={`ml-1.5 text-xs ${diff >= 0 ? 'text-sky-700' : 'text-red-600'}`}>
+          {diff >= 0 ? '+' : '−'}
+          {Math.abs(diff * 100).toFixed(1)}
+        </span>
+      )}
+    </>
+  )
+}
+
+interface Column {
+  key: string
+  label: string
+  description?: string
+  align?: 'left' | 'right'
+  firstOrder?: SortOrder
+  value: (w: Wowy) => SortValue
+  render: (w: Wowy, gameType: GameType) => ReactNode
+}
+
+const COLUMNS: Column[] = [
+  {
+    key: 'name',
+    label: 'Teammate',
+    align: 'left',
+    firstOrder: 'asc',
+    value: (w) => w.teammate_name,
+    render: (w, gameType) => (
+      <>
+        <Link
+          to={{ pathname: `/players/${w.teammate_id}`, search: gameTypeSearch(gameType) }}
+          className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
+        >
+          {w.teammate_name}
+        </Link>
+        <span className="ml-1.5 text-xs text-slate-400">{w.teammate_position}</span>
+      </>
+    ),
+  },
+  { key: 'toi', label: 'TOI together', value: (w) => w.toi_together_seconds, render: (w) => toi(w.toi_together_seconds) },
+  {
+    key: 'together',
+    label: 'Together xGF%',
+    description: GLOSSARY.wowyTogether,
+    value: (w) => w.xgf_pct_together,
+    render: (w) => <span className="font-semibold text-slate-900">{pct(w.xgf_pct_together)}</span>,
+  },
+  {
+    key: 'me',
+    label: 'Him without',
+    description: GLOSSARY.wowyPlayerApart,
+    value: (w) => w.xgf_pct_player_apart,
+    render: (w) => <Apart value={w.xgf_pct_player_apart} together={w.xgf_pct_together} seconds={w.player_apart_seconds} />,
+  },
+  {
+    key: 'them',
+    label: 'Them without him',
+    description: GLOSSARY.wowyTeammateApart,
+    value: (w) => w.xgf_pct_teammate_apart,
+    render: (w) => <Apart value={w.xgf_pct_teammate_apart} together={w.xgf_pct_together} seconds={w.teammate_apart_seconds} />,
+  },
+]
+
+export default function PlayerWowy({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+  const sort = useSort<string>('toi')
+  const { data, error, isPending } = useQuery({
+    queryKey: ['player', playerId, 'wowy', gameType],
+    queryFn: ({ signal }) => getJson<Wowy[]>(`/players/${playerId}/wowy`, { game_type: gameType }, signal),
+  })
+  const title = 'With or without you'
+
+  if (error) return <p className="text-red-600">Failed to load: {error.message}</p>
+  if (isPending) return <Card title={title}><p className="text-sm text-slate-500">Loading…</p></Card>
+  if (data.length === 0) {
+    return (
+      <Card title={title}>
+        <p className="text-sm text-slate-500">No teammates with enough 5-on-5 time together.</p>
+      </Card>
+    )
+  }
+
+  const active = COLUMNS.find((c) => c.key === sort.key) ?? COLUMNS[1]
+  const rows = sortRows(data, active.value, sort.order)
+
+  return (
+    <Card
+      flush
+      title={title}
+      subtitle="5-on-5 xGF% together and apart. A teammate who drops a lot without him is being lifted by him."
+    >
+      <div className="max-h-[32rem] overflow-auto">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 z-10">
+            <tr className="border-y border-slate-200 bg-slate-50 text-xs text-slate-500">
+              {COLUMNS.map((c, i) => (
+                <SortableTh
+                  key={c.key}
+                  label={c.label}
+                  description={c.description}
+                  align={c.align}
+                  active={c.key === active.key}
+                  order={sort.order}
+                  onClick={() => sort.toggle(c.key, c.firstOrder)}
+                  className={i === 0 ? 'pl-5 pr-4' : 'pr-5'}
+                />
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((w) => (
+              <tr key={w.teammate_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                {COLUMNS.map((c, i) => (
+                  <td
+                    key={c.key}
+                    className={`whitespace-nowrap py-2 tabular-nums ${i === 0 ? 'pl-5 pr-4' : 'pr-5'} ${
+                      c.align === 'left' ? 'text-left' : 'text-right text-slate-700'
+                    } ${c.key === active.key ? 'bg-sky-50/60' : ''}`}
+                  >
+                    {c.render(w, gameType)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}

@@ -12,6 +12,18 @@ with appearances as (
         on tg.game_id = g.game_id and tg.team_id = g.team_id
 ),
 
+roster_names as (
+    -- full names: the boxscore only has "C. McDavid"; play-by-play rosters have
+    -- "Connor" / "McDavid" (default = unaccented spelling). Latest game wins.
+    select distinct on (player_id)
+        (r.spot->>'playerId')::int                  as player_id,
+        r.spot->'firstName'->>'default'             as first_name,
+        r.spot->'lastName'->>'default'              as last_name
+    from {{ ref('base_play_by_play') }} b
+    cross join lateral jsonb_array_elements(b.payload->'rosterSpots') as r(spot)
+    order by player_id, b.game_id desc
+),
+
 ranked as (
     select
         *,
@@ -22,13 +34,18 @@ ranked as (
 )
 
 select
-    player_id,
-    player_name,
-    position,
-    position = 'G'          as is_goalie,
-    sweater_number,
-    team_id                 as current_team_id,
-    first_game_date,
-    last_game_date
-from ranked
-where rn = 1
+    r.player_id,
+    r.player_name,
+    n.first_name,
+    n.last_name,
+    -- falls back to the short name if a player is somehow missing from every roster
+    coalesce(n.first_name || ' ' || n.last_name, r.player_name) as full_name,
+    r.position,
+    r.position = 'G'        as is_goalie,
+    r.sweater_number,
+    r.team_id               as current_team_id,
+    r.first_game_date,
+    r.last_game_date
+from ranked r
+left join roster_names n on n.player_id = r.player_id
+where r.rn = 1

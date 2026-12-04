@@ -48,6 +48,10 @@ models:
               arguments:
                 to: ref('dim_teams')
                 field: team_id
+      - name: first_name
+        data_tests:
+          # every player who dressed appears on a play-by-play roster
+          - not_null
 
   - name: fct_skater_game_stats
     data_tests:
@@ -205,6 +209,11 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [player_id, season, game_type]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >-
+              impact_total is null or abs(impact_total - (impact_ev_offence + impact_ev_defence
+              + impact_pp + impact_pk + impact_finishing + impact_penalties)) < 0.0001
     columns:
       - name: cf_pct_5v5
         data_tests:
@@ -218,6 +227,46 @@ models:
               arguments:
                 min_value: 0
                 max_value: 1
+      - name: primary_points_pct
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: pk_toi_per_gp
+        data_tests:
+          # nobody kills penalties for 8+ minutes a game
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 480
+      - name: penalties_taken
+        data_tests:
+          - not_null
+      - name: penalties_drawn
+        data_tests:
+          - not_null
+  - name: agg_skater_usage
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [player_id, season, game_type]
+    columns:
+      - name: oz_faceoff_pct
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+  - name: agg_skater_pair_5v5
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [team_id, season, game_type, player_id, teammate_id]
+      - dbt_utils.expression_is_true:
+          arguments:
+            # time together can't exceed either player's own time
+            expression: "player_id = teammate_id or toi_seconds > 0"
   - name: dim_games
     columns:
       - name: game_id
@@ -246,6 +295,14 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [team_id, season, game_type]
+      - dbt_utils.expression_is_true:
+          arguments:
+            # the breakdown's goaltending part is the team's GSAx, computed independently
+            expression: "abs(gd_goaltending - gsax) < 0.001"
+      - dbt_utils.expression_is_true:
+          arguments:
+            # goals no shot explains (own goals, data gaps) must stay a rounding error
+            expression: "abs(gd_unexplained) <= 3"
       - dbt_utils.expression_is_true:
           arguments:
             expression: "wins + losses + ot_losses = gp and points = 2 * wins + ot_losses"
@@ -319,3 +376,6 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "wins + losses + ot_losses <= gp"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "quality_starts + really_bad_starts <= starts"

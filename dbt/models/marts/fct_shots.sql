@@ -30,6 +30,10 @@ attempts as (
     join games g on g.game_id = p.game_id
     where p.event_type in ('goal', 'shot-on-goal', 'missed-shot', 'blocked-shot')
       and p.period_type <> 'SO'
+      -- a shot that hits the shooter's own teammate (~9% of blocked-shot events) was
+      -- never blocked by the opponent; NHL.com's shot attempts (SAT) leave it out too
+      -- (on-ice CF% for full-coverage regulars: mean gap 0.43 -> 0.28 pts with it out)
+      and p.miss_reason is distinct from 'teammate-blocked'
 ),
 
 oriented as (

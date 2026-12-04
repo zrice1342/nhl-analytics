@@ -49,7 +49,7 @@ export default function PlayerSituations({ playerId, gameType }: { playerId: num
     <Card
       flush
       title="By situation"
-      subtitle="Scoring and on-ice play at even strength, on the power play and on the penalty kill. Per-60 rates use games with NHL shift data."
+      subtitle="Scoring and on-ice play at 5-on-5, on the power play and on the penalty kill."
     >
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

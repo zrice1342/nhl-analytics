@@ -3,12 +3,14 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import type { SkaterLeaderboardPage, SkaterSeason, SkaterSort, SortOrder } from '../api/types'
-import { dec, pct, signedPct } from '../format'
+import { dec, pct, signed, signedPct, toi } from '../format'
 import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { useTab } from '../hooks/useTab'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import GameTypeToggle from './GameTypeToggle'
 import SortableTh from './SortableTh'
+import TeamLinks from './TeamLinks'
 
 type Position = 'F' | 'D' | undefined
 
@@ -18,64 +20,86 @@ interface Column {
   label: string
   sort: SkaterSort
   description?: string
+  /** true when a smaller number is better (xGA/60, penalties taken): first click sorts ascending */
+  lowerIsBetter?: boolean
   render: (row: SkaterSeason) => string | number
 }
 
-const COLUMNS: Column[] = [
-  { label: 'GP', sort: 'gp', render: (r) => r.gp },
+const GP: Column = { label: 'GP', sort: 'gp', render: (r) => r.gp }
+
+const SCORING: Column[] = [
+  GP,
   { label: 'G', sort: 'goals', render: (r) => r.goals },
   { label: 'A', sort: 'assists', render: (r) => r.assists },
   { label: 'P', sort: 'points', render: (r) => r.points },
-  {
-    label: 'ixG',
-    sort: 'ixg',
-    description:
-      GLOSSARY.ixg,
-    render: (r) => dec(r.ixg, 1),
-  },
-  {
-    label: 'G-xG',
-    sort: 'goals_above_xg',
-    description:
-      GLOSSARY.goalsAboveXg,
-    render: (r) => dec(r.goals_above_xg, 1),
-  },
-  {
-    label: 'P/60',
-    sort: 'points_per60',
-    description: GLOSSARY.pointsPer60,
-    render: (r) => dec(r.points_per60),
-  },
-  {
-    label: 'CF%',
-    sort: 'cf_pct_5v5',
-    description:
-      GLOSSARY.playerCf,
-    render: (r) => pct(r.cf_pct_5v5),
-  },
-  {
-    label: 'xGF%',
-    sort: 'xgf_pct_5v5',
-    description:
-      GLOSSARY.playerXgf,
-    render: (r) => pct(r.xgf_pct_5v5),
-  },
-  {
-    label: 'xGF% rel',
-    sort: 'xgf_pct_rel_5v5',
-    description:
-      GLOSSARY.playerXgfRel,
-    render: (r) => signedPct(r.xgf_pct_rel_5v5),
-  },
+  { label: 'ixG', sort: 'ixg', description: GLOSSARY.ixg, render: (r) => dec(r.ixg, 1) },
+  { label: 'G-xG', sort: 'goals_above_xg', description: GLOSSARY.goalsAboveXg, render: (r) => dec(r.goals_above_xg, 1) },
+  { label: 'P/60', sort: 'points_per60', description: GLOSSARY.pointsPer60, render: (r) => dec(r.points_per60) },
+  { label: 'CF%', sort: 'cf_pct_5v5', description: GLOSSARY.playerCf, render: (r) => pct(r.cf_pct_5v5) },
+  { label: 'xGF%', sort: 'xgf_pct_5v5', description: GLOSSARY.playerXgf, render: (r) => pct(r.xgf_pct_5v5) },
+  { label: 'xGF% rel', sort: 'xgf_pct_rel_5v5', description: GLOSSARY.playerXgfRel, render: (r) => signedPct(r.xgf_pct_rel_5v5) },
 ]
+
+const PLAYMAKING: Column[] = [
+  GP,
+  { label: 'A', sort: 'assists', render: (r) => r.assists },
+  { label: 'A1', sort: 'primary_assists', description: GLOSSARY.a1, render: (r) => r.primary_assists },
+  { label: '5v5 A1/60', sort: 'primary_assists_per60_5v5', description: GLOSSARY.a1Per60, render: (r) => dec(r.primary_assists_per60_5v5) },
+  { label: '5v5 P/60', sort: 'points_per60_5v5', description: GLOSSARY.pointsPer60_5v5, render: (r) => dec(r.points_per60_5v5) },
+  { label: 'Prim. P%', sort: 'primary_points_pct', description: GLOSSARY.primaryPointsPct, render: (r) => pct(r.primary_points_pct) },
+  { label: 'PP P/60', sort: 'pp_points_per60', description: GLOSSARY.ppPointsPer60, render: (r) => dec(r.pp_points_per60) },
+  { label: 'xGF/60', sort: 'xgf_per60_5v5', description: GLOSSARY.onIceXgfPer60_5v5, render: (r) => dec(r.xgf_per60_5v5) },
+]
+
+const DEFENCE: Column[] = [
+  GP,
+  { label: 'xGA/60', sort: 'xga_per60_5v5', lowerIsBetter: true, description: GLOSSARY.xgaPer60_5v5, render: (r) => dec(r.xga_per60_5v5) },
+  { label: 'xGA/60 rel', sort: 'xga_per60_rel_5v5', lowerIsBetter: true, description: GLOSSARY.xgaPer60Rel, render: (r) => signed(r.xga_per60_rel_5v5, 2) },
+  { label: 'CA/60', sort: 'ca_per60_5v5', lowerIsBetter: true, description: GLOSSARY.caPer60_5v5, render: (r) => dec(r.ca_per60_5v5, 1) },
+  { label: 'PK TOI/GP', sort: 'pk_toi_per_gp', description: GLOSSARY.pkToiPerGp, render: (r) => (r.pk_toi_per_gp === null ? '–' : toi(r.pk_toi_per_gp)) },
+  { label: 'Drawn', sort: 'penalties_drawn', description: GLOSSARY.penaltiesDrawn, render: (r) => r.penalties_drawn },
+  { label: 'Taken', sort: 'penalties_taken', lowerIsBetter: true, description: GLOSSARY.penaltiesTaken, render: (r) => r.penalties_taken },
+  { label: 'Pen +/-', sort: 'penalty_diff', description: GLOSSARY.penaltyDiff, render: (r) => signed(r.penalty_diff, 0) },
+  { label: 'BLK', sort: 'blocked_shots', description: GLOSSARY.blocks, render: (r) => r.blocked_shots },
+  { label: 'TK', sort: 'takeaways', description: GLOSSARY.takeaways, render: (r) => r.takeaways },
+  { label: 'GV', sort: 'giveaways', lowerIsBetter: true, description: GLOSSARY.giveaways, render: (r) => r.giveaways },
+]
+
+const VALUE: Column[] = [
+  GP,
+  { label: 'Goals +/- avg', sort: 'impact_total', description: GLOSSARY.impactTotal, render: (r) => signed(r.impact_total) },
+  { label: '5v5 off', sort: 'impact_ev_offence', description: GLOSSARY.impactEvOffence, render: (r) => signed(r.impact_ev_offence) },
+  { label: '5v5 def', sort: 'impact_ev_defence', description: GLOSSARY.impactEvDefence, render: (r) => signed(r.impact_ev_defence) },
+  { label: 'PP', sort: 'impact_pp', description: GLOSSARY.impactPp, render: (r) => signed(r.impact_pp) },
+  { label: 'PK', sort: 'impact_pk', description: GLOSSARY.impactPk, render: (r) => signed(r.impact_pk) },
+  { label: 'Finishing', sort: 'impact_finishing', description: GLOSSARY.impactFinishing, render: (r) => signed(r.impact_finishing) },
+  { label: 'Penalties', sort: 'impact_penalties', description: GLOSSARY.impactPenalties, render: (r) => signed(r.impact_penalties) },
+  { label: 'OZ FO%', sort: 'oz_faceoff_pct', description: GLOSSARY.ozFaceoffPct, render: (r) => pct(r.oz_faceoff_pct) },
+  { label: 'QoT', sort: 'qot_xgf_pct', description: GLOSSARY.qot, render: (r) => pct(r.qot_xgf_pct) },
+  { label: 'QoC', sort: 'qoc_xgf_pct', description: GLOSSARY.qoc, render: (r) => pct(r.qoc_xgf_pct) },
+]
+
+type View = 'value' | 'scoring' | 'playmaking' | 'defence'
+
+const VIEWS: Record<View, { label: string; columns: Column[]; sort: SkaterSort; order: SortOrder; minToi: string }> = {
+  // a season total, so no TOI floor: low-minute players sit near 0, not at the extremes
+  scoring: { label: 'Scoring', columns: SCORING, sort: 'points', order: 'desc', minToi: '' },
+  // per-60 rates are noise for players with a handful of games, so these views start with a TOI floor
+  playmaking: { label: 'Playmaking', columns: PLAYMAKING, sort: 'primary_assists_per60_5v5', order: 'desc', minToi: '500' },
+  defence: { label: 'Defence', columns: DEFENCE, sort: 'xga_per60_rel_5v5', order: 'asc', minToi: '500' },
+  value: { label: 'Value', columns: VALUE, sort: 'impact_total', order: 'desc', minToi: '' },
+}
+const VIEW_IDS = Object.keys(VIEWS) as View[]
 
 export default function SkaterLeaderboard() {
   const [gameType, setGameType] = useGameType()
   const [position, setPosition] = useState<Position>(undefined)
-  const [sort, setSort] = useState<SkaterSort>('points')
-  const [order, setOrder] = useState<SortOrder>('desc')
+  const [view, setView] = useTab(VIEW_IDS, 'scoring')
+  const columns = VIEWS[view].columns
+  const [sort, setSort] = useState<SkaterSort>(VIEWS[view].sort)
+  const [order, setOrder] = useState<SortOrder>(VIEWS[view].order)
   // the input keeps the raw text so it can be emptied while typing; the query uses the parsed number
-  const [minToiInput, setMinToiInput] = useState('')
+  const [minToiInput, setMinToiInput] = useState(VIEWS[view].minToi)
   const minToi = Math.max(0, Math.floor(Number(minToiInput) || 0))
   const [offset, setOffset] = useState(0)
 
@@ -91,18 +115,42 @@ export default function SkaterLeaderboard() {
   })
 
   // filter/sort changes reset to page 1 in the same event (no useEffect -> no stale-offset fetch)
-  function handleSort(col: SkaterSort) {
-    if (col === sort) {
+  function handleSort(col: Column) {
+    if (col.sort === sort) {
       setOrder(order === 'desc' ? 'asc' : 'desc')
     } else {
-      setSort(col)
-      setOrder('desc')
+      setSort(col.sort)
+      setOrder(col.lowerIsBetter ? 'asc' : 'desc')
     }
+    setOffset(0)
+  }
+
+  function changeView(next: View) {
+    setView(next)
+    setSort(VIEWS[next].sort)
+    setOrder(VIEWS[next].order)
+    // keep a minimum the user typed; otherwise use the view's default floor
+    if (minToiInput === VIEWS[view].minToi) setMinToiInput(VIEWS[next].minToi)
     setOffset(0)
   }
 
   const controls = (
     <div className="flex flex-wrap items-center gap-4 text-sm">
+      <div className="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Stat view">
+        {VIEW_IDS.map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={v === view}
+            onClick={() => changeView(v)}
+            className={`rounded-md px-3 py-1 font-medium transition-colors ${
+              v === view ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            {VIEWS[v].label}
+          </button>
+        ))}
+      </div>
       <GameTypeToggle
         value={gameType}
         onChange={(t) => {
@@ -163,14 +211,14 @@ export default function SkaterLeaderboard() {
                   <th className="py-2.5 pl-4 pr-3 font-medium">#</th>
                   <th className="sticky left-0 z-10 bg-slate-50 py-2.5 pr-4 font-medium">Player</th>
                   <th className="py-2.5 pr-4 font-medium">Team</th>
-                  {COLUMNS.map((c) => (
+                  {columns.map((c) => (
                     <SortableTh
                       key={c.label}
                       label={c.label}
                       description={c.description}
                       active={c.sort === sort}
                       order={order}
-                      onClick={() => handleSort(c.sort)}
+                      onClick={() => handleSort(c)}
                       className="pr-4"
                     />
                   ))}
@@ -191,8 +239,10 @@ export default function SkaterLeaderboard() {
                       </Link>
                       <span className="ml-1.5 text-xs text-slate-400">{row.position}</span>
                     </td>
-                    <td className="whitespace-nowrap py-2 pr-4 text-slate-500 group-hover:bg-slate-50">{row.teams}</td>
-                    {COLUMNS.map((c) => (
+                    <td className="whitespace-nowrap py-2 pr-4 text-slate-500 group-hover:bg-slate-50">
+                      <TeamLinks teams={row.teams} />
+                    </td>
+                    {columns.map((c) => (
                       <td
                         key={c.label}
                         className={`py-2 pr-4 text-right tabular-nums group-hover:bg-slate-50 ${

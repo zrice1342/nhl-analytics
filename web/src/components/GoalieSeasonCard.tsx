@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
 import type { GameType, GoalieSeason } from '../api/types'
-import { SEASON, SEASON_LABEL, dec, signed, svPct, toi } from '../format'
+import { SEASON, SEASON_LABEL, dec, pct, signed, svPct, toi } from '../format'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import StatGrid, { type Stat } from './StatGrid'
@@ -22,6 +22,25 @@ const QUALITY: Stat<GoalieSeason>[] = [
   { label: '5v5 SV%', description: GLOSSARY.savePct5v5, render: (g) => svPct(g.save_pct_5v5) },
   { label: '5v5 GSAx', description: GLOSSARY.gsax5v5, render: (g) => signed(g.gsax_5v5) },
   { label: 'PK GSAx', description: GLOSSARY.gsaxPk, render: (g) => signed(g.gsax_pk) },
+]
+
+const DANGER: Stat<GoalieSeason>[] = [
+  { label: 'Low-danger SV%', description: GLOSSARY.savePctLow, render: (g) => svPct(g.save_pct_low) },
+  { label: 'Mid-danger SV%', description: GLOSSARY.savePctMed, render: (g) => svPct(g.save_pct_med) },
+  {
+    label: 'High-danger SV%',
+    description: GLOSSARY.savePctHigh,
+    render: (g) => svPct(g.save_pct_high),
+    note: (g) => `${g.shots_against_high} shots`,
+  },
+  { label: 'High-danger GSAx', description: GLOSSARY.gsaxHigh, render: (g) => signed(g.gsax_high) },
+  {
+    label: 'Quality starts',
+    description: GLOSSARY.qualityStarts,
+    render: (g) => pct(g.quality_start_pct),
+    note: (g) => `${g.quality_starts} of ${g.starts}`,
+  },
+  { label: 'Really bad starts', description: GLOSSARY.reallyBadStarts, render: (g) => g.really_bad_starts },
 ]
 
 export default function GoalieSeasonCard({ playerId, gameType }: { playerId: number; gameType: GameType }) {
@@ -53,6 +72,7 @@ export default function GoalieSeasonCard({ playerId, gameType }: { playerId: num
       <div className="space-y-4">
         <StatGrid title="Results" stats={RESULTS} row={row} />
         <StatGrid title="Shot quality (goals saved above expected)" stats={QUALITY} row={row} />
+        <StatGrid title="By shot danger & consistency" stats={DANGER} row={row} />
       </div>
     </Card>
   )

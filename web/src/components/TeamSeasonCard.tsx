@@ -21,7 +21,7 @@ const PLAY: Stat<TeamSeason>[] = [
   },
   { label: 'PK%', description: GLOSSARY.pkPct, render: (t) => pct(t.pk_pct) },
   { label: 'CF%', description: GLOSSARY.teamCf, render: (t) => pct(t.cf_pct_5v5) },
-  { label: 'xGF%', description: GLOSSARY.teamXgf, render: (t) => pct(t.xgf_pct_5v5) },
+  { label: 'xGF%', description: GLOSSARY.teamXgf, render: (t) => pct(t.xgf_pct_5v5), note: (t) => `adjusted ${pct(t.sva_xgf_pct_5v5)}` },
   {
     label: 'PDO',
     description: GLOSSARY.pdo,

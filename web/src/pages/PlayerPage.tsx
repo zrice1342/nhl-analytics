@@ -4,9 +4,12 @@ import { ApiError, getJson } from '../api/client'
 import type { Player } from '../api/types'
 import GameTypeToggle from '../components/GameTypeToggle'
 import GoalieGameLog from '../components/GoalieGameLog'
+import GoalieGsaxChart from '../components/GoalieGsaxChart'
 import GoalieSeasonCard from '../components/GoalieSeasonCard'
 import PlayerGameLog from '../components/PlayerGameLog'
 import PlayerLinemates from '../components/PlayerLinemates'
+import PlayerPercentiles from '../components/PlayerPercentiles'
+import PlayerWowy from '../components/PlayerWowy'
 import PlayerSeasonCard from '../components/PlayerSeasonCard'
 import PlayerSituations from '../components/PlayerSituations'
 import PlayerShotMap from '../components/PlayerShotMap'
@@ -60,7 +63,7 @@ export default function PlayerPage() {
         <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">
-              {player.player_name}
+              {player.full_name}
               {player.sweater_number !== null && (
                 <span className="ml-2 font-normal text-slate-400">#{player.sweater_number}</span>
               )}
@@ -79,16 +82,31 @@ export default function PlayerPage() {
               </span>
             </div>
           </div>
-          <GameTypeToggle value={gameType} onChange={setGameType} />
+          <div className="flex items-center gap-3">
+            <Link
+              to={{ pathname: '/compare', search: `?a=${id}${gameType === 3 ? '&type=playoffs' : ''}` }}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Compare
+            </Link>
+            <GameTypeToggle value={gameType} onChange={setGameType} />
+          </div>
         </header>
       </div>
 
       <Tabs tabs={tabs} value={shownTab} onChange={setTab}>
-        {goalie && shownTab === 'overview' && <GoalieSeasonCard playerId={id} gameType={gameType} />}
+        {goalie && shownTab === 'overview' && (
+          <>
+            <GoalieSeasonCard playerId={id} gameType={gameType} />
+            <PlayerPercentiles playerId={id} gameType={gameType} />
+            <GoalieGsaxChart playerId={id} gameType={gameType} />
+          </>
+        )}
         {goalie && shownTab === 'games' && <GoalieGameLog playerId={id} gameType={gameType} />}
         {!goalie && tab === 'overview' && (
           <>
             <PlayerSeasonCard playerId={id} gameType={gameType} />
+            <PlayerPercentiles playerId={id} gameType={gameType} />
             <PlayerSituations playerId={id} gameType={gameType} />
             <div className="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
               <PlayerShotMap playerId={id} gameType={gameType} />
@@ -96,7 +114,12 @@ export default function PlayerPage() {
             </div>
           </>
         )}
-        {!goalie && tab === 'linemates' && <PlayerLinemates playerId={id} gameType={gameType} />}
+        {!goalie && tab === 'linemates' && (
+          <>
+            <PlayerLinemates playerId={id} gameType={gameType} />
+            <PlayerWowy playerId={id} gameType={gameType} />
+          </>
+        )}
         {!goalie && tab === 'games' && <PlayerGameLog playerId={id} gameType={gameType} />}
       </Tabs>
     </div>

@@ -10,6 +10,20 @@ with appearances as (
     where game_type in (2, 3)
 ),
 
+cities as (
+    -- the schedule only has nicknames ("Maple Leafs"); play-by-play has the city too
+    select distinct on (team_id) team_id, city
+    from (
+        select (payload->'homeTeam'->>'id')::int as team_id, payload->'homeTeam'->'placeName'->>'default' as city, game_id
+        from {{ ref('base_play_by_play') }}
+        union all
+        select (payload->'awayTeam'->>'id')::int, payload->'awayTeam'->'placeName'->>'default', game_id
+        from {{ ref('base_play_by_play') }}
+    ) t
+    where city is not null
+    order by team_id, game_id desc
+),
+
 latest as (
     select
         *,
@@ -17,6 +31,16 @@ latest as (
     from appearances
 )
 
-select team_id, abbrev, team_name
-from latest
-where rn = 1
+select
+    l.team_id,
+    l.abbrev,
+    l.team_name,
+    c.city,
+    -- "Toronto Maple Leafs", but not "Utah Utah Hockey Club"
+    case
+        when c.city is null or l.team_name ilike c.city || '%' then l.team_name
+        else c.city || ' ' || l.team_name
+    end                                     as full_name
+from latest l
+left join cities c on c.team_id = l.team_id
+where l.rn = 1

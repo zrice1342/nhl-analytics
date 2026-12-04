@@ -58,6 +58,12 @@ const COLUMNS: Column[] = [
     render: (t) => pct(t.xgf_pct_5v5),
   },
   {
+    label: 'Adj xGF%',
+    sort: 'sva_xgf_pct_5v5',
+    description: GLOSSARY.svaXgf,
+    render: (t) => pct(t.sva_xgf_pct_5v5),
+  },
+  {
     label: 'GF%',
     sort: 'gf_pct_5v5',
     description: GLOSSARY.teamGf,

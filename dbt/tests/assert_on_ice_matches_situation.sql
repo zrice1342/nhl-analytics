@@ -1,7 +1,8 @@
 {{ config(severity='error', warn_if='>0', error_if='>700') }}
 
 -- Skaters placed on ice must match situation_code skater counts.
--- ~60 known mismatches (1-second clock resolution at line changes) tolerated.
+-- ~220 known mismatches in 2024-25 (about 0.15% of shots; 1-second clock resolution
+-- at line changes) tolerated.
 with counts as (
     select
         game_id,

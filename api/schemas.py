@@ -11,11 +11,14 @@ class Team(BaseModel):
     team_id: int
     abbrev: str
     team_name: str
+    city: str | None
+    full_name: str
 
 
 class Player(BaseModel):
     player_id: int
     player_name: str
+    full_name: str
     position: str
     is_goalie: bool
     sweater_number: int | None
@@ -74,6 +77,39 @@ class SkaterSeason(BaseModel):
     cf_pct_rel_5v5: float | None
     xgf_pct_rel_5v5: float | None
     xgf_per60_5v5: float | None
+    # playmaking
+    primary_assists: int
+    primary_points_pct: float | None
+    primary_assists_per60_5v5: float | None
+    points_per60_5v5: float | None
+    pp_points_per60: float | None
+    pp_toi_seconds: int | None
+    # defence
+    ca_per60_5v5: float | None
+    xga_per60_5v5: float | None
+    xga_per60_rel_5v5: float | None
+    pk_toi_seconds: int | None
+    pk_toi_per_gp: float | None
+    penalties_taken: int
+    penalties_drawn: int
+    penalty_diff: int
+    penalty_diff_per60: float | None
+    hits: int
+    blocked_shots: int
+    takeaways: int
+    giveaways: int
+    # usage
+    oz_faceoff_pct: float | None
+    qot_xgf_pct: float | None
+    qoc_xgf_pct: float | None
+    # goals above average; the parts add up to impact_total
+    impact_ev_offence: float | None
+    impact_ev_defence: float | None
+    impact_pp: float | None
+    impact_pk: float | None
+    impact_finishing: float
+    impact_penalties: float | None
+    impact_total: float | None
 
 
 class PlayerSeason(SkaterSeason):
@@ -130,6 +166,31 @@ SkaterSort = Literal[
     "cf_pct_rel_5v5",
     "xgf_pct_rel_5v5",
     "xgf_per60_5v5",
+    "primary_assists",
+    "primary_points_pct",
+    "primary_assists_per60_5v5",
+    "points_per60_5v5",
+    "pp_points_per60",
+    "ca_per60_5v5",
+    "xga_per60_5v5",
+    "xga_per60_rel_5v5",
+    "pk_toi_per_gp",
+    "penalties_taken",
+    "penalties_drawn",
+    "penalty_diff",
+    "blocked_shots",
+    "takeaways",
+    "giveaways",
+    "oz_faceoff_pct",
+    "qot_xgf_pct",
+    "qoc_xgf_pct",
+    "impact_total",
+    "impact_ev_offence",
+    "impact_ev_defence",
+    "impact_pp",
+    "impact_pk",
+    "impact_finishing",
+    "impact_penalties",
 ]
 
 GameType = Annotated[int, Query(ge=2, le=3)]
@@ -181,6 +242,15 @@ class TeamSeason(BaseModel):
     xga_per60_5v5: float | None
     pdo_5v5: float | None
     gsax: float
+    sva_xgf_pct_5v5: float | None
+    # goal differential breakdown: these add up to goal_diff
+    gd_xg_5v5: float
+    gd_xg_special: float
+    gd_xg_other: float
+    gd_finishing: float
+    gd_goaltending: float
+    gd_empty_net: int
+    gd_unexplained: float
 
 
 class UnitPlayer(BaseModel):
@@ -280,6 +350,45 @@ class TeamGame(BaseModel):
     xga_5v5: float
 
 
+class TeamSkater(BaseModel):
+    """A skater's totals in his games for one team (a traded player appears on each team)."""
+
+    player_id: int
+    full_name: str
+    position: str
+    gp: int
+    goals: int
+    assists: int
+    points: int
+    plus_minus: int
+    toi_seconds: int
+    # games with NHL shift data only; null if he has none
+    xgf_pct_5v5: float | None
+
+
+class TeamGoalie(BaseModel):
+    player_id: int
+    full_name: str
+    gp: int
+    starts: int
+    wins: int
+    losses: int
+    ot_losses: int
+    toi_seconds: int
+    shots_against: int
+    saves: int
+    goals_against: int
+    save_pct: float | None
+    gaa: float | None
+    gsax: float
+
+
+class TeamRoster(BaseModel):
+    forwards: list[TeamSkater]
+    defence: list[TeamSkater]
+    goalies: list[TeamGoalie]
+
+
 class GoalieSeason(BaseModel):
     player_id: int
     player_name: str
@@ -305,6 +414,14 @@ class GoalieSeason(BaseModel):
     gsax_5v5: float
     save_pct_pk: float | None
     gsax_pk: float
+    shots_against_high: int
+    save_pct_low: float | None
+    save_pct_med: float | None
+    save_pct_high: float | None
+    gsax_high: float
+    quality_starts: int
+    quality_start_pct: float | None
+    really_bad_starts: int
 
 
 class GoalieGame(BaseModel):
@@ -321,3 +438,42 @@ class GoalieGame(BaseModel):
     goals_against: int
     xga: float
     gsax: float
+
+
+class PercentileStat(BaseModel):
+    stat: str
+    value: float | None
+    # 0 = worst in the group, 1 = best (already flipped for lower-is-better stats)
+    percentile: float | None
+    population: int
+
+
+class Percentiles(BaseModel):
+    group: str
+    group_size: int
+    stats: list[PercentileStat]
+
+
+class PlayerSearchResult(BaseModel):
+    player_id: int
+    player_name: str
+    full_name: str
+    position: str
+    is_goalie: bool
+    team_id: int
+    team_abbrev: str
+
+
+class Wowy(BaseModel):
+    """5v5 with or without you: a teammate, the time together, and each apart."""
+
+    teammate_id: int
+    teammate_name: str
+    teammate_position: str
+    toi_together_seconds: int
+    xgf_pct_together: float | None
+    cf_pct_together: float | None
+    player_apart_seconds: int
+    xgf_pct_player_apart: float | None
+    teammate_apart_seconds: int
+    xgf_pct_teammate_apart: float | None

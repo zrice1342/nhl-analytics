@@ -1,0 +1,129 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
+import {
+  CartesianGrid,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { getJson } from '../api/client'
+import type { GoalieSeason } from '../api/types'
+import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import Card from './Card'
+
+interface Point {
+  player_id: number
+  name: string
+  label: string
+  teams: string
+  x: number
+  y: number
+}
+
+const axisTick = { fontSize: 12, fill: '#64748b' }
+const MIN_GP = { 2: 25, 3: 5 } as const
+
+/**
+ * How hard each goalie's shots were (xGA/60) against how well he did with them (GSAx/60).
+ * Separates "good" from "sheltered by his defence".
+ */
+export default function GoalieWorkloadChart() {
+  const [gameType] = useGameType()
+  const navigate = useNavigate()
+  // same queryKey as the goalie leaderboard: one shared request
+  const { data } = useQuery({
+    queryKey: ['leaderboard', 'goalies', gameType],
+    queryFn: ({ signal }) => getJson<GoalieSeason[]>('/leaderboards/goalies', { game_type: gameType }, signal),
+    placeholderData: keepPreviousData,
+  })
+  if (!data) return null
+
+  const minGp = MIN_GP[gameType]
+  const points: Point[] = data
+    .filter((g) => g.gp >= minGp && g.xga_per60 !== null && g.gsax_per60 !== null)
+    .map((g) => ({
+      player_id: g.player_id,
+      name: g.player_name,
+      // "C. Hellebuyck" -> "Hellebuyck": short labels collide less
+      label: g.player_name.replace(/^[A-Z]\.\s*/, ''),
+      teams: g.teams,
+      x: g.xga_per60!,
+      y: g.gsax_per60!,
+    }))
+  if (points.length === 0) return null
+
+  const avgX = points.reduce((a, p) => a + p.x, 0) / points.length
+
+  return (
+    <Card
+      title="Workload vs results"
+      subtitle={`Goalies with ${minGp}+ games. Right = harder shots faced; up = saved more than expected. Click a goalie.`}
+    >
+      <ResponsiveContainer width="100%" height={420}>
+        <ScatterChart margin={{ top: 16, right: 16, bottom: 8, left: 0 }}>
+          <CartesianGrid stroke="#e2e8f0" />
+          <XAxis
+            type="number"
+            dataKey="x"
+            domain={['dataMin - 0.1', 'dataMax + 0.1']}
+            tickFormatter={(v: number) => v.toFixed(1)}
+            tick={axisTick}
+            tickLine={false}
+            axisLine={{ stroke: '#cbd5e1' }}
+            label={{ value: 'Shot difficulty faced (xGA/60) →', position: 'insideBottom', offset: -4, fontSize: 12, fill: '#64748b' }}
+            height={40}
+          />
+          <YAxis
+            type="number"
+            dataKey="y"
+            tickFormatter={(v: number) => v.toFixed(1)}
+            tick={axisTick}
+            tickLine={false}
+            axisLine={false}
+            width={56}
+            label={{ value: 'GSAx per 60 ↑', angle: -90, position: 'insideLeft', offset: 12, fontSize: 12, fill: '#64748b', style: { textAnchor: 'middle' } }}
+          />
+          <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
+          <ReferenceLine x={avgX} stroke="#94a3b8" strokeDasharray="4 4" />
+          <Tooltip
+            cursor={false}
+            content={({ payload }) => {
+              const p = payload?.[0]?.payload as Point | undefined
+              if (!p) return null
+              return (
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm">
+                  <div className="font-semibold text-slate-900">
+                    {p.name} <span className="font-normal text-slate-400">{p.teams}</span>
+                  </div>
+                  <div className="tabular-nums text-slate-600">
+                    xGA/60 {p.x.toFixed(2)} · GSAx/60 {p.y > 0 ? '+' : ''}
+                    {p.y.toFixed(2)}
+                  </div>
+                </div>
+              )
+            }}
+          />
+          <Scatter
+            data={points}
+            fill="#2370cd"
+            stroke="#ffffff"
+            strokeWidth={2}
+            cursor="pointer"
+            isAnimationActive={false}
+            onClick={(p) => {
+              const g = p as unknown as Point
+              navigate({ pathname: `/players/${g.player_id}`, search: gameTypeSearch(gameType) })
+            }}
+          >
+            <LabelList dataKey="label" position="top" offset={6} fontSize={10} fill="#475569" />
+          </Scatter>
+        </ScatterChart>
+      </ResponsiveContainer>
+    </Card>
+  )
+}

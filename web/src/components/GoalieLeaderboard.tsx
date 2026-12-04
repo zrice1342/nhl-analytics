@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import type { GameType, GoalieSeason } from '../api/types'
-import { dec, signed, svPct } from '../format'
+import { dec, pct, signed, svPct } from '../format'
 import { GLOSSARY } from '../glossary'
 import { gameTypeSearch, useGameType } from '../hooks/useGameType'
 import { useSort } from '../hooks/useSort'
@@ -11,6 +11,7 @@ import { sortRows } from '../sort'
 import Card from './Card'
 import GameTypeToggle from './GameTypeToggle'
 import SortableTh from './SortableTh'
+import TeamLinks from './TeamLinks'
 
 type SortKey = keyof GoalieSeason
 
@@ -38,6 +39,9 @@ const COLUMNS: Column[] = [
   { label: 'xGA/60', sort: 'xga_per60', description: GLOSSARY.xgaPer60Goalie, render: (g) => dec(g.xga_per60) },
   { label: '5v5 SV%', sort: 'save_pct_5v5', description: GLOSSARY.savePct5v5, render: (g) => svPct(g.save_pct_5v5) },
   { label: 'PK SV%', sort: 'save_pct_pk', description: GLOSSARY.savePctPk, render: (g) => svPct(g.save_pct_pk) },
+  { label: 'HD SV%', sort: 'save_pct_high', description: GLOSSARY.savePctHigh, render: (g) => svPct(g.save_pct_high) },
+  { label: 'QS%', sort: 'quality_start_pct', description: GLOSSARY.qualityStarts, render: (g) => pct(g.quality_start_pct) },
+  { label: 'RBS', sort: 'really_bad_starts', lowerIsBetter: true, description: GLOSSARY.reallyBadStarts, render: (g) => g.really_bad_starts },
 ]
 
 // a full season is 82 games and a playoff run at most 28, so the useful cut-offs differ
@@ -121,7 +125,7 @@ export default function GoalieLeaderboard() {
                     >
                       {g.player_name}
                     </Link>
-                    <span className="ml-1.5 text-xs text-slate-400">{g.teams}</span>
+                    <TeamLinks teams={g.teams} className="ml-1.5 text-xs text-slate-400" />
                   </td>
                   {COLUMNS.map((c) => (
                     <td

@@ -1,20 +1,62 @@
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import sql
 
 from api.db import pool
+from api.percentiles import Stat, player_percentiles
 from api.schemas import (
     GameType,
     GoalieGame,
     GoalieSeason,
+    Percentiles,
     Player,
     PlayerGame,
+    PlayerSearchResult,
     PlayerSeason,
     PlayerShot,
     PlayerSituation,
     UnitSeason,
+    Wowy,
 )
 
 router = APIRouter(prefix="/players", tags=["players"])
+
+
+@router.get("/search")
+def search_players(
+    q: Annotated[str, Query(min_length=2, max_length=50)],
+) -> list[PlayerSearchResult]:
+    """Skaters and goalies whose full or short name contains q (case-insensitive).
+
+    Names starting with q (first, last or full name) rank first, then the most recently
+    active, so "connor" lists the Connors before someone with "connor" inside a name.
+    """
+    # escape LIKE wildcards so "%" or "_" in the input match literally
+    escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    with pool.connection() as conn:
+        return conn.execute(
+            """
+            select
+                p.player_id,
+                p.player_name,
+                p.full_name,
+                p.position,
+                p.is_goalie,
+                p.current_team_id   as team_id,
+                t.abbrev            as team_abbrev
+            from analytics_marts.dim_players p
+            join analytics_marts.dim_teams t on t.team_id = p.current_team_id
+            where p.full_name ilike %(contains)s or p.player_name ilike %(contains)s
+            order by
+                (p.first_name ilike %(prefix)s or p.last_name ilike %(prefix)s
+                    or p.full_name ilike %(prefix)s) desc,
+                p.last_game_date desc,
+                p.full_name
+            limit 10
+            """,
+            {"contains": f"%{escaped}%", "prefix": f"{escaped}%"},
+        ).fetchall()
 
 
 @router.get("/{player_id}")
@@ -25,6 +67,7 @@ def get_player(player_id: int) -> Player:
             select
                 p.player_id,
                 p.player_name,
+                p.full_name,
                 p.position,
                 p.is_goalie,
                 p.sweater_number,
@@ -262,4 +305,136 @@ def list_goalie_games(
             order by g.game_date, g.game_id
             """,
             {"player_id": player_id, "season": season, "game_type": game_type},
+        ).fetchall()
+
+
+# what "comparable" means: regular season vs playoffs need very different sample sizes
+SKATER_MIN_TOI_5V5 = {2: 500 * 60, 3: 60 * 60}
+GOALIE_MIN_GP = {2: 20, 3: 5}
+PLAYOFF_FLOOR_SCALE = 0.2
+
+SKATER_PERCENTILE_STATS = [
+    # value
+    Stat("impact_total"),
+    # offence
+    Stat("points_per60_5v5"),
+    Stat("primary_assists_per60_5v5"),
+    Stat("ixg_per60"),
+    Stat("goals_above_xg"),
+    Stat("pp_points_per60", floor=("pp_toi_seconds", 50 * 60)),
+    # 5v5 on-ice
+    Stat("xgf_pct_5v5"),
+    Stat("xgf_pct_rel_5v5"),
+    Stat("xgf_per60_5v5"),
+    # defence
+    Stat("xga_per60_5v5", higher_is_better=False),
+    Stat("xga_per60_rel_5v5", higher_is_better=False),
+    Stat("ca_per60_5v5", higher_is_better=False),
+    Stat("penalty_diff_per60"),
+    Stat("pk_toi_per_gp"),
+]
+
+GOALIE_PERCENTILE_STATS = [
+    Stat("gsax"),
+    Stat("gsax_per60"),
+    Stat("save_pct"),
+    Stat("save_pct_5v5"),
+    Stat("save_pct_high"),
+    Stat("save_pct_pk"),
+    Stat("quality_start_pct", floor=("starts", 10)),
+    Stat("gaa", higher_is_better=False),
+]
+
+
+@router.get("/{player_id}/percentiles")
+def get_percentiles(player_id: int, season: int = 20242025, game_type: GameType = 2) -> Percentiles:
+    """Where the player ranks among his position group this season (skaters or goalies)."""
+    with pool.connection() as conn:
+        player = conn.execute(
+            "select position, is_goalie from analytics_marts.dim_players where player_id = %s",
+            (player_id,),
+        ).fetchone()
+        if player is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+
+        if player["is_goalie"]:
+            min_gp = GOALIE_MIN_GP[game_type]
+            result = player_percentiles(
+                conn,
+                table="agg_goalie_season",
+                stats=GOALIE_PERCENTILE_STATS,
+                player_id=player_id,
+                season=season,
+                game_type=game_type,
+                group_column=None,
+                eligible_column="gp",
+                eligible_min=min_gp,
+                floor_scale=1 if game_type == 2 else PLAYOFF_FLOOR_SCALE,
+            )
+            group = f"goalies with {min_gp}+ games"
+        else:
+            min_toi = SKATER_MIN_TOI_5V5[game_type]
+            result = player_percentiles(
+                conn,
+                table="agg_skater_season",
+                stats=SKATER_PERCENTILE_STATS,
+                player_id=player_id,
+                season=season,
+                game_type=game_type,
+                group_column="is_forward",
+                eligible_column="toi_5v5_seconds",
+                eligible_min=min_toi,
+                floor_scale=1 if game_type == 2 else PLAYOFF_FLOOR_SCALE,
+            )
+            position = "defencemen" if player["position"] == "D" else "forwards"
+            group = f"{position} with {min_toi // 60}+ 5v5 minutes"
+
+    if result is None:
+        raise HTTPException(status_code=404, detail="No games for that season and game type")
+    return {"group": group, **result}
+
+
+WOWY_MIN_TOGETHER = {2: 50 * 60, 3: 10 * 60}
+
+
+@router.get("/{player_id}/wowy")
+def list_wowy(player_id: int, season: int = 20242025, game_type: GameType = 2) -> list[Wowy]:
+    """Each regular 5v5 teammate: results together, him without them, them without him."""
+    with pool.connection() as conn:
+        _require_player(conn, player_id)
+        return conn.execute(
+            """
+            select
+                t.teammate_id,
+                d.player_name                                               as teammate_name,
+                d.position                                                  as teammate_position,
+                t.toi_seconds                                               as toi_together_seconds,
+                t.xgf / nullif(t.xgf + t.xga, 0)                            as xgf_pct_together,
+                t.cf::float / nullif(t.cf + t.ca, 0)                        as cf_pct_together,
+                me.toi_seconds - t.toi_seconds                              as player_apart_seconds,
+                (me.xgf - t.xgf) / nullif(me.xgf - t.xgf + me.xga - t.xga, 0) as xgf_pct_player_apart,
+                tm.toi_seconds - t.toi_seconds                              as teammate_apart_seconds,
+                (tm.xgf - t.xgf) / nullif(tm.xgf - t.xgf + tm.xga - t.xga, 0) as xgf_pct_teammate_apart
+            from analytics_marts.agg_skater_pair_5v5 t
+            -- each player paired with himself = his own totals for that team
+            join analytics_marts.agg_skater_pair_5v5 me
+                on  me.team_id = t.team_id and me.season = t.season and me.game_type = t.game_type
+                and me.player_id = t.player_id and me.teammate_id = t.player_id
+            join analytics_marts.agg_skater_pair_5v5 tm
+                on  tm.team_id = t.team_id and tm.season = t.season and tm.game_type = t.game_type
+                and tm.player_id = t.teammate_id and tm.teammate_id = t.teammate_id
+            join analytics_marts.dim_players d on d.player_id = t.teammate_id
+            where t.player_id = %(player_id)s
+              and t.teammate_id <> t.player_id
+              and t.season = %(season)s
+              and t.game_type = %(game_type)s
+              and t.toi_seconds >= %(min_toi)s
+            order by t.toi_seconds desc, t.teammate_id
+            """,
+            {
+                "player_id": player_id,
+                "season": season,
+                "game_type": game_type,
+                "min_toi": WOWY_MIN_TOGETHER[game_type],
+            },
         ).fetchall()

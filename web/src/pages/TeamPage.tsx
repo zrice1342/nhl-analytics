@@ -4,10 +4,13 @@ import { ApiError, getJson } from '../api/client'
 import type { Team, TeamSeason } from '../api/types'
 import GameTypeToggle from '../components/GameTypeToggle'
 import TeamGameLog from '../components/TeamGameLog'
+import TeamGoalBreakdown from '../components/TeamGoalBreakdown'
 import TeamLines from '../components/TeamLines'
+import TeamRoster from '../components/TeamRoster'
 import TeamSeasonCard from '../components/TeamSeasonCard'
 import TeamSpecialTeams from '../components/TeamSpecialTeams'
 import TeamShotMap from '../components/TeamShotMap'
+import TeamSplits from '../components/TeamSplits'
 import TeamXgfChart from '../components/TeamXgfChart'
 import { SEASON, SEASON_LABEL } from '../format'
 import Tabs from '../components/Tabs'
@@ -16,6 +19,7 @@ import { useTab } from '../hooks/useTab'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'roster', label: 'Roster' },
   { id: 'lines', label: 'Lines' },
   { id: 'special', label: 'Special teams' },
   { id: 'games', label: 'Games' },
@@ -85,6 +89,7 @@ export default function TeamPage() {
                 title={`${SEASON_LABEL} ${gameType === 3 ? 'playoffs' : 'regular season'}`}
               />
             )}
+            {season && <TeamGoalBreakdown season={season} gameType={gameType} />}
             {noPlayoffs ? null : (
               <>
                 <TeamXgfChart teamId={id} gameType={gameType} />
@@ -93,10 +98,20 @@ export default function TeamPage() {
             )}
           </>
         )}
+        {tab === 'roster' &&
+          (noPlayoffs ? <NoPlayoffs /> : <TeamRoster teamId={id} abbrev={team.abbrev} gameType={gameType} />)}
         {tab === 'lines' && (noPlayoffs ? <NoPlayoffs /> : <TeamLines teamId={id} gameType={gameType} />)}
         {tab === 'special' &&
           (noPlayoffs ? <NoPlayoffs /> : <TeamSpecialTeams teamId={id} gameType={gameType} season={season} />)}
-        {tab === 'games' && (noPlayoffs ? <NoPlayoffs /> : <TeamGameLog teamId={id} gameType={gameType} />)}
+        {tab === 'games' &&
+          (noPlayoffs ? (
+            <NoPlayoffs />
+          ) : (
+            <>
+              <TeamSplits teamId={id} gameType={gameType} />
+              <TeamGameLog teamId={id} gameType={gameType} />
+            </>
+          ))}
       </Tabs>
     </div>
   )

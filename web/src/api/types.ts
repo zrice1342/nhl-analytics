@@ -2,6 +2,12 @@ export type SkaterSort =
   | 'gp' | 'points' | 'goals' | 'assists' | 'ixg' | 'goals_above_xg'
   | 'points_per60' | 'ixg_per60'
   | 'cf_pct_5v5' | 'xgf_pct_5v5' | 'cf_pct_rel_5v5' | 'xgf_pct_rel_5v5' | 'xgf_per60_5v5'
+  | 'primary_assists' | 'primary_points_pct' | 'primary_assists_per60_5v5' | 'points_per60_5v5' | 'pp_points_per60'
+  | 'ca_per60_5v5' | 'xga_per60_5v5' | 'xga_per60_rel_5v5' | 'pk_toi_per_gp'
+  | 'penalties_taken' | 'penalties_drawn' | 'penalty_diff' | 'blocked_shots' | 'takeaways' | 'giveaways'
+  | 'oz_faceoff_pct' | 'qot_xgf_pct' | 'qoc_xgf_pct'
+  | 'impact_total' | 'impact_ev_offence' | 'impact_ev_defence' | 'impact_pp' | 'impact_pk'
+  | 'impact_finishing' | 'impact_penalties'
 export type GameType = 2 | 3
 
 export interface SkaterSeason {
@@ -24,6 +30,39 @@ export interface SkaterSeason {
   cf_pct_rel_5v5: number | null
   xgf_pct_rel_5v5: number | null
   xgf_per60_5v5: number | null
+  // playmaking
+  primary_assists: number
+  primary_points_pct: number | null
+  primary_assists_per60_5v5: number | null
+  points_per60_5v5: number | null
+  pp_points_per60: number | null
+  pp_toi_seconds: number | null
+  // defence
+  ca_per60_5v5: number | null
+  xga_per60_5v5: number | null
+  xga_per60_rel_5v5: number | null
+  pk_toi_seconds: number | null
+  pk_toi_per_gp: number | null
+  penalties_taken: number
+  penalties_drawn: number
+  penalty_diff: number
+  penalty_diff_per60: number | null
+  hits: number
+  blocked_shots: number
+  takeaways: number
+  giveaways: number
+  // usage
+  oz_faceoff_pct: number | null
+  qot_xgf_pct: number | null
+  qoc_xgf_pct: number | null
+  // goals above average; the parts add up to impact_total
+  impact_ev_offence: number | null
+  impact_ev_defence: number | null
+  impact_pp: number | null
+  impact_pk: number | null
+  impact_finishing: number
+  impact_penalties: number | null
+  impact_total: number | null
 }
 
 export interface PlayerSeason extends SkaterSeason {
@@ -41,6 +80,7 @@ export type SortOrder = 'asc' | 'desc'
 export interface Player {
   player_id: number
   player_name: string
+  full_name: string
   position: string
   is_goalie: boolean
   sweater_number: number | null
@@ -93,6 +133,9 @@ export interface Team {
   team_id: number
   abbrev: string
   team_name: string
+  city: string | null
+  /** "Toronto Maple Leafs" */
+  full_name: string
 }
 
 export interface TeamSeason {
@@ -136,6 +179,15 @@ export interface TeamSeason {
   xga_per60_5v5: number | null
   pdo_5v5: number | null
   gsax: number
+  sva_xgf_pct_5v5: number | null
+  /** goal differential breakdown: these add up to goal_diff */
+  gd_xg_5v5: number
+  gd_xg_special: number
+  gd_xg_other: number
+  gd_finishing: number
+  gd_goaltending: number
+  gd_empty_net: number
+  gd_unexplained: number
 }
 
 export interface UnitPlayer {
@@ -232,6 +284,43 @@ export interface TeamGame {
   xga_5v5: number
 }
 
+/** a player's totals in his games for one team */
+export interface TeamSkater {
+  player_id: number
+  full_name: string
+  position: string
+  gp: number
+  goals: number
+  assists: number
+  points: number
+  plus_minus: number
+  toi_seconds: number
+  xgf_pct_5v5: number | null
+}
+
+export interface TeamGoalie {
+  player_id: number
+  full_name: string
+  gp: number
+  starts: number
+  wins: number
+  losses: number
+  ot_losses: number
+  toi_seconds: number
+  shots_against: number
+  saves: number
+  goals_against: number
+  save_pct: number | null
+  gaa: number | null
+  gsax: number
+}
+
+export interface TeamRoster {
+  forwards: TeamSkater[]
+  defence: TeamSkater[]
+  goalies: TeamGoalie[]
+}
+
 export interface GoalieSeason {
   player_id: number
   player_name: string
@@ -257,6 +346,14 @@ export interface GoalieSeason {
   gsax_5v5: number
   save_pct_pk: number | null
   gsax_pk: number
+  shots_against_high: number
+  save_pct_low: number | null
+  save_pct_med: number | null
+  save_pct_high: number | null
+  gsax_high: number
+  quality_starts: number
+  quality_start_pct: number | null
+  really_bad_starts: number
 }
 
 export interface GoalieGame {
@@ -274,4 +371,41 @@ export interface GoalieGame {
   goals_against: number
   xga: number
   gsax: number
+}
+
+export interface PercentileStat {
+  stat: string
+  value: number | null
+  /** 0 = worst in the group, 1 = best; already flipped for lower-is-better stats */
+  percentile: number | null
+  population: number
+}
+
+export interface Percentiles {
+  group: string
+  group_size: number
+  stats: PercentileStat[]
+}
+
+export interface PlayerSearchResult {
+  player_id: number
+  player_name: string
+  full_name: string
+  position: string
+  is_goalie: boolean
+  team_id: number
+  team_abbrev: string
+}
+
+export interface Wowy {
+  teammate_id: number
+  teammate_name: string
+  teammate_position: string
+  toi_together_seconds: number
+  xgf_pct_together: number | null
+  cf_pct_together: number | null
+  player_apart_seconds: number
+  xgf_pct_player_apart: number | null
+  teammate_apart_seconds: number
+  xgf_pct_teammate_apart: number | null
 }

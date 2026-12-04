@@ -259,6 +259,37 @@ def test_team_games_match_season_totals(client):
     assert client.get("/teams/1234/games").status_code == 404
 
 
+def test_team_roster_reconciles_with_team_totals(client):
+    params = {"season": 20242025, "game_type": 2}
+    roster = client.get("/teams/22/players", params=params).json()
+    season = next(s for s in client.get("/teams/22/seasons").json() if s["game_type"] == 2)
+    skaters = roster["forwards"] + roster["defence"]
+    assert all(s["position"] != "D" for s in roster["forwards"])
+    assert all(s["position"] == "D" for s in roster["defence"])
+    # exact for EDM; 3 teams in 2024-25 also had a goal scored by their goalie
+    assert sum(s["goals"] for s in skaters) == season["goals_for"]
+    assert all(0 < s["gp"] <= season["gp"] for s in skaters)
+    goalies = roster["goalies"]
+    assert sum(g["wins"] for g in goalies) == season["wins"]
+    assert (
+        sum(g["losses"] + g["ot_losses"] for g in goalies) == season["losses"] + season["ot_losses"]
+    )
+    assert abs(sum(g["gsax"] for g in goalies) - season["gsax"]) < 1e-6
+    assert client.get("/teams/1234/players").status_code == 404
+
+
+def test_traded_player_is_split_between_his_teams(client):
+    coyle = 8475745  # Boston, then Colorado at the 2025 deadline
+    season = next(s for s in client.get(f"/players/{coyle}/seasons").json() if s["game_type"] == 2)
+    parts = []
+    for team_id in (6, 21):  # BOS, COL
+        roster = client.get(f"/teams/{team_id}/players").json()
+        parts.append(next(s for s in roster["forwards"] if s["player_id"] == coyle))
+    assert all(p["gp"] < season["gp"] for p in parts)
+    for stat in ("gp", "goals", "points", "toi_seconds"):
+        assert sum(p[stat] for p in parts) == season[stat], stat
+
+
 def test_player_situations_add_up(client):
     params = {"season": 20242025, "game_type": 2}
     r = client.get("/players/8478402/situations", params=params)
@@ -308,3 +339,122 @@ def test_team_gsax_is_sum_of_its_goalies(client):
     goalies = client.get("/leaderboards/goalies", params=params).json()
     wpg = sum(g["gsax"] for g in goalies if g["teams"] == "WPG")
     assert abs(team["gsax"] - wpg) < 1e-6
+
+
+def test_skater_playmaking_and_defence(client):
+    params = {"season": 20242025, "game_type": 2}
+    page = client.get(
+        "/leaderboards/skaters", params={**params, "sort": "penalty_diff", "limit": 200}
+    ).json()["rows"]
+    assert all(r["penalty_diff"] == r["penalties_drawn"] - r["penalties_taken"] for r in page)
+    diffs = [r["penalty_diff"] for r in page]
+    assert diffs == sorted(diffs, reverse=True)
+    assert all(r["primary_points_pct"] is None or 0 <= r["primary_points_pct"] <= 1 for r in page)
+
+    # lower-is-better stats sort ascending with nulls last
+    rel = client.get(
+        "/leaderboards/skaters",
+        params={**params, "sort": "xga_per60_rel_5v5", "order": "asc", "min_toi_5v5_minutes": 500},
+    ).json()["rows"]
+    values = [r["xga_per60_rel_5v5"] for r in rel]
+    assert None not in values and values == sorted(values)
+
+    # season columns agree with the situation splits they come from
+    sits = {
+        r["situation"]: r for r in client.get("/players/8478402/situations", params=params).json()
+    }
+    season = next(s for s in client.get("/players/8478402/seasons").json() if s["game_type"] == 2)
+    assert season["pp_points_per60"] == sits["pp"]["points_per60"]
+    assert season["pk_toi_seconds"] == sits["pk"]["toi_seconds"]
+    assert season["primary_assists_per60_5v5"] == sits["5v5"]["primary_assists_per60"]
+
+
+def test_percentiles(client):
+    params = {"season": 20242025, "game_type": 2}
+    r = client.get("/players/8478402/percentiles", params=params)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["group"].startswith("forwards")
+    stats = {s["stat"]: s for s in body["stats"]}
+    assert all(s["percentile"] is None or 0 <= s["percentile"] <= 1 for s in stats.values())
+    # McDavid is near the top of the league in 5v5 scoring
+    assert stats["points_per60_5v5"]["percentile"] > 0.9
+
+    goalie = client.get(f"/players/{HELLEBUYCK}/percentiles", params=params).json()
+    assert goalie["group"].startswith("goalies")
+    g = {s["stat"]: s for s in goalie["stats"]}
+    assert g["gsax"]["percentile"] == 1.0  # league leader
+    # gaa is lower-is-better, so the ranking is flipped: a low GAA is a high percentile
+    assert g["gaa"]["percentile"] > 0.9
+
+    assert client.get("/players/1/percentiles").status_code == 404
+
+
+def test_team_goal_breakdown_adds_up(client):
+    teams = client.get("/leaderboards/teams", params={"season": 20242025, "game_type": 2}).json()
+    parts = (
+        "gd_xg_5v5",
+        "gd_xg_special",
+        "gd_xg_other",
+        "gd_finishing",
+        "gd_goaltending",
+        "gd_empty_net",
+        "gd_unexplained",
+    )
+    for t in teams:
+        assert abs(sum(t[p] for p in parts) - t["goal_diff"]) < 1e-6
+        assert abs(t["gd_unexplained"]) <= 3
+        assert abs(t["gd_goaltending"] - t["gsax"]) < 1e-3
+    # score adjustment reweights shots but the league's xG for and against still balance
+    adj = [t["sva_xgf_pct_5v5"] for t in teams]
+    assert 0.49 < sum(adj) / len(adj) < 0.51
+
+
+def test_skater_impact_parts_add_up(client):
+    rows = client.get(
+        "/leaderboards/skaters",
+        params={"season": 20242025, "game_type": 2, "sort": "impact_total", "limit": 100},
+    ).json()["rows"]
+    parts = (
+        "impact_ev_offence",
+        "impact_ev_defence",
+        "impact_pp",
+        "impact_pk",
+        "impact_finishing",
+        "impact_penalties",
+    )
+    for r in rows:
+        assert abs(sum(r[p] for p in parts) - r["impact_total"]) < 1e-6
+    assert all(0 <= r["oz_faceoff_pct"] <= 1 for r in rows if r["oz_faceoff_pct"] is not None)
+
+
+def test_wowy(client):
+    params = {"season": 20242025, "game_type": 2}
+    rows = client.get("/players/8478402/wowy", params=params).json()
+    assert len(rows) >= 5
+    together = [r["toi_together_seconds"] for r in rows]
+    assert together == sorted(together, reverse=True)
+    assert all(r["player_apart_seconds"] >= 0 and r["teammate_apart_seconds"] >= 0 for r in rows)
+    assert any(r["teammate_name"] == "L. Draisaitl" for r in rows)
+
+
+def test_player_search(client):
+    rows = client.get("/players/search", params={"q": "mcdav"}).json()
+    assert any(r["player_id"] == 8478402 for r in rows)
+    # full names work, and goalies are included
+    rows = client.get("/players/search", params={"q": "connor hell"}).json()
+    assert [r["full_name"] for r in rows] == ["Connor Hellebuyck"]
+    assert rows[0]["is_goalie"]
+    # names that start with the query rank above names that only contain it
+    rows = client.get("/players/search", params={"q": "connor"}).json()
+    assert all(r["full_name"].lower().startswith("connor") for r in rows[:3])
+    # wildcards are literal, not "match everything"
+    assert client.get("/players/search", params={"q": "%%"}).json() == []
+    assert client.get("/players/search", params={"q": "a"}).status_code == 422
+
+
+def test_teams_have_full_names(client):
+    teams = {t["abbrev"]: t for t in client.get("/teams").json()}
+    assert len(teams) == 32
+    assert teams["TOR"]["full_name"] == "Toronto Maple Leafs"
+    assert teams["UTA"]["full_name"] == "Utah Hockey Club"  # not "Utah Utah Hockey Club"

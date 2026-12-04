@@ -74,3 +74,6 @@ join team_games tg
     on tg.game_id = s.game_id and tg.team_id = s.team_id
 left join credits c
     on c.game_id = s.game_id and c.player_id = s.player_id
+-- dressed but never took a shift: not a game played (NHL.com doesn't count it either;
+-- one case in 2024-25)
+where s.toi_seconds > 0

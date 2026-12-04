@@ -37,7 +37,11 @@ intervals as (
     from boundaries
 ),
 
-classified as (
+-- materialized = an optimization fence: label each interval with its situation BEFORE
+-- joining skaters. The planner underestimates skater_shifts ~70x (game_id and player_id
+-- are correlated join keys), and without the fence it can pick a plan that range-joins
+-- every interval x skater row against the segments: minutes become an hour.
+classified as materialized (
     select
         i.*,
         {{ team_situation(

@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 from psycopg import sql
 
 from api.db import pool
-from api.schemas import GameType, Team, TeamGame, TeamSeason, TeamShotMap, UnitSeason
+from api.schemas import GameType, Team, TeamGame, TeamRoster, TeamSeason, TeamShotMap, UnitSeason
 
 router = APIRouter(prefix="/teams", tags=["teams"])
 
@@ -13,7 +13,8 @@ UNIT_COLUMNS = sql.SQL(", ").join(map(sql.Identifier, UnitSeason.model_fields))
 
 def _require_team(conn, team_id: int) -> dict:
     team = conn.execute(
-        "select team_id, abbrev, team_name from analytics_marts.dim_teams where team_id = %s",
+        "select team_id, abbrev, team_name, city, full_name"
+        " from analytics_marts.dim_teams where team_id = %s",
         (team_id,),
     ).fetchone()
     if team is None:
@@ -25,7 +26,8 @@ def _require_team(conn, team_id: int) -> dict:
 def list_teams() -> list[Team]:
     with pool.connection() as conn:
         return conn.execute(
-            "select team_id, abbrev, team_name from analytics_marts.dim_teams order by abbrev"
+            "select team_id, abbrev, team_name, city, full_name"
+            " from analytics_marts.dim_teams order by abbrev"
         ).fetchall()
 
 
@@ -88,6 +90,103 @@ def list_team_games(
             """,
             (team_id, season, game_type),
         ).fetchall()
+
+
+@router.get("/{team_id}/players")
+def team_roster(team_id: int, season: int = 20242025, game_type: GameType = 2) -> TeamRoster:
+    """Everyone who played for the team, split into forwards, defence and goalies.
+
+    Totals cover only games for THIS team, so a traded player shows his part of the
+    season on each of his teams (the season tables combine teams instead).
+    """
+    params = {"team_id": team_id, "season": season, "game_type": game_type}
+    with pool.connection() as conn:
+        _require_team(conn, team_id)
+        skaters = conn.execute(
+            """
+            with box as (
+                select
+                    player_id,
+                    count(*)            as gp,
+                    sum(goals)          as goals,
+                    sum(assists)        as assists,
+                    sum(points)         as points,
+                    sum(plus_minus)     as plus_minus,
+                    sum(toi_seconds)    as toi_seconds
+                from analytics_marts.fct_skater_game_stats
+                where team_id = %(team_id)s and season = %(season)s and game_type = %(game_type)s
+                group by 1
+            ),
+            on_ice as (
+                select player_id, sum(xgf_5v5) as xgf, sum(xga_5v5) as xga
+                from analytics_marts.fct_skater_game_on_ice
+                where team_id = %(team_id)s and season = %(season)s and game_type = %(game_type)s
+                group by 1
+            )
+            select
+                b.player_id,
+                p.full_name,
+                p.position,
+                b.gp,
+                b.goals,
+                b.assists,
+                b.points,
+                b.plus_minus,
+                b.toi_seconds,
+                (o.xgf / nullif(o.xgf + o.xga, 0))::float   as xgf_pct_5v5
+            from box b
+            join analytics_marts.dim_players p on p.player_id = b.player_id
+            left join on_ice o on o.player_id = b.player_id
+            order by b.points desc, b.goals desc, b.gp desc, p.full_name
+            """,
+            params,
+        ).fetchall()
+        goalies = conn.execute(
+            """
+            with box as (
+                select
+                    player_id,
+                    count(*)                                as gp,
+                    count(*) filter (where is_starter)      as starts,
+                    count(*) filter (where decision = 'W')  as wins,
+                    count(*) filter (where decision = 'L')  as losses,
+                    count(*) filter (where decision = 'O')  as ot_losses,
+                    sum(toi_seconds)                        as toi_seconds,
+                    sum(shots_against)                      as shots_against,
+                    sum(saves)                              as saves,
+                    sum(goals_against)                      as goals_against
+                from analytics_marts.fct_goalie_game_stats
+                where team_id = %(team_id)s and season = %(season)s and game_type = %(game_type)s
+                  and played
+                group by 1
+            ),
+            xg as (
+                -- same GSAx as the goalie pages: xGA - GA on unblocked shots he faced
+                select x.player_id, sum(x.xga) - sum(x.goals_against) as gsax
+                from analytics_marts.fct_goalie_game_xg x
+                join analytics_marts.dim_games g on g.game_id = x.game_id
+                where x.team_id = %(team_id)s and g.season = %(season)s and g.game_type = %(game_type)s
+                group by 1
+            )
+            select
+                b.*,
+                p.full_name,
+                (b.saves::float / nullif(b.shots_against, 0))                as save_pct,
+                (3600.0 * b.goals_against / nullif(b.toi_seconds, 0))::float as gaa,
+                coalesce(x.gsax, 0)::float                                  as gsax
+            from box b
+            join analytics_marts.dim_players p on p.player_id = b.player_id
+            left join xg x on x.player_id = b.player_id
+            order by b.gp desc, b.toi_seconds desc
+            """,
+            params,
+        ).fetchall()
+
+    return TeamRoster(
+        forwards=[s for s in skaters if s["position"] != "D"],
+        defence=[s for s in skaters if s["position"] == "D"],
+        goalies=goalies,
+    )
 
 
 @router.get("/{team_id}/lines")
