@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { getJson } from '../api/client'
 import type { Percentiles, PercentileStat, Player } from '../api/types'
-import GameTypeToggle from '../components/GameTypeToggle'
+import ScopeControls from '../components/ScopeControls'
 import PlayerSearch from '../components/PlayerSearch'
 import Tooltip from '../components/Tooltip'
-import { SEASON_LABEL } from '../format'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { seasonLabel } from '../seasons'
+import { useScope, useScopeSearch } from '../hooks/useScope'
 import { usePercentiles } from '../hooks/usePercentiles'
 import { PERCENTILE_STATS, percentileColor } from '../percentileStats'
 
@@ -39,13 +39,13 @@ function Cell({ stat }: { stat: PercentileStat | undefined }) {
 }
 
 function Header({ player, percentiles, onClear }: { player?: Player; percentiles?: Percentiles; onClear: () => void }) {
-  const [gameType] = useGameType()
+  const search = useScopeSearch()
   if (!player) return null
   return (
     <div className="flex items-start justify-between gap-2">
       <div>
         <Link
-          to={{ pathname: `/players/${player.player_id}`, search: gameTypeSearch(gameType) }}
+          to={{ pathname: `/players/${player.player_id}`, search }}
           className="text-lg font-semibold text-slate-900 hover:text-sky-700 hover:underline"
         >
           {player.full_name}
@@ -64,7 +64,7 @@ function Header({ player, percentiles, onClear }: { player?: Player; percentiles
 
 export default function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [gameType, setGameType] = useGameType()
+  const { scope } = useScope()
   const idOf = (slot: Slot) => {
     const n = Number(searchParams.get(slot))
     return Number.isInteger(n) && n > 0 ? n : null
@@ -82,8 +82,8 @@ export default function ComparePage() {
     )
 
   const players = { a: usePlayer(ids.a), b: usePlayer(ids.b) }
-  const pa = usePercentiles(ids.a ?? 0, gameType, ids.a !== null)
-  const pb = usePercentiles(ids.b ?? 0, gameType, ids.b !== null)
+  const pa = usePercentiles(ids.a ?? 0, scope, ids.a !== null)
+  const pb = usePercentiles(ids.b ?? 0, scope, ids.b !== null)
   const percentiles = { a: ids.a ? pa.data : undefined, b: ids.b ? pb.data : undefined }
 
   // every stat either player has, in the API's order (skaters and goalies differ)
@@ -97,12 +97,12 @@ export default function ComparePage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Compare players {SEASON_LABEL}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Compare players {seasonLabel(scope.season)}</h1>
           <p className="mt-1 text-sm text-slate-500">
             Percentile ranks: each player against his own position group. 100 = best.
           </p>
         </div>
-        <GameTypeToggle value={gameType} onChange={setGameType} />
+        <ScopeControls />
       </header>
 
       <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">

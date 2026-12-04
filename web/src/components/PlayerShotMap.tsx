@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, PlayerShot, ShotZone } from '../api/types' 
+import type { PlayerShot, Scope, ShotZone } from '../api/types' 
 import { useId } from 'react'
 import Card from './Card'
 import { BOARDS, toScreenX, toScreenY } from '../rink'
 import Rink from './Rink'
+import { scopeParams } from '../hooks/useScope'
 
 type DrawnZone = Exclude<ShotZone, 'outside_oz'>
 
@@ -34,12 +35,12 @@ function summarizeZones(shots: PlayerShot[]) {
 }
 
 
-export default function PlayerShotMap({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function PlayerShotMap({ playerId, scope }: { playerId: number; scope: Scope }) {
   const clipId = useId()
   const { data: shots, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'shots', gameType],
+    queryKey: ['player', playerId, 'shots', scope.season, scope.gameType],
     queryFn: ({ signal }) =>
-      getJson<PlayerShot[]>(`/players/${playerId}/shots`, { game_type: gameType }, signal),
+      getJson<PlayerShot[]>(`/players/${playerId}/shots`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load shots: {error.message}</p>

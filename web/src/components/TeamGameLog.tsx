@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
-import type { GameType, SortOrder, TeamGame } from '../api/types'
+import type { Scope, SortOrder, TeamGame } from '../api/types'
 import { share, shareValue } from '../format'
 import { GLOSSARY } from '../glossary'
-import { gameTypeSearch } from '../hooks/useGameType'
+import { scopeParams, useScopeSearch } from '../hooks/useScope'
 import { useSort } from '../hooks/useSort'
 import { resultRank, sortRows, type SortValue } from '../sort'
 import Card from './Card'
@@ -18,7 +18,7 @@ interface Column {
   align?: 'left' | 'right'
   firstOrder?: SortOrder
   value: (g: TeamGame) => SortValue
-  render: (g: TeamGame, gameType: GameType) => ReactNode
+  render: (g: TeamGame, search: string) => ReactNode
 }
 
 const COLUMNS: Column[] = [
@@ -36,11 +36,11 @@ const COLUMNS: Column[] = [
     align: 'left',
     firstOrder: 'asc',
     value: (g) => g.opponent_abbrev,
-    render: (g, gameType) => (
+    render: (g, search) => (
       <>
         <span className="text-slate-400">{g.is_home ? 'vs' : '@'}</span>{' '}
         <Link
-          to={{ pathname: `/teams/${g.opponent_team_id}`, search: gameTypeSearch(gameType) }}
+          to={{ pathname: `/teams/${g.opponent_team_id}`, search }}
           className="text-slate-900 hover:text-sky-700 hover:underline"
         >
           {g.opponent_abbrev}
@@ -97,11 +97,12 @@ const COLUMNS: Column[] = [
   },
 ]
 
-export default function TeamGameLog({ teamId, gameType }: { teamId: number; gameType: GameType }) {
+export default function TeamGameLog({ teamId, scope }: { teamId: number; scope: Scope }) {
+  const search = useScopeSearch()
   const sort = useSort<string>('date', 'asc')
   const { data: games, error, isPending } = useQuery({
-    queryKey: ['team', teamId, 'games', gameType],
-    queryFn: ({ signal }) => getJson<TeamGame[]>(`/teams/${teamId}/games`, { game_type: gameType }, signal),
+    queryKey: ['team', teamId, 'games', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<TeamGame[]>(`/teams/${teamId}/games`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load games: {error.message}</p>
@@ -141,7 +142,7 @@ export default function TeamGameLog({ teamId, gameType }: { teamId: number; game
                       c.align === 'left' ? 'text-left' : 'text-right text-slate-700'
                     } ${c.key === active.key ? 'bg-sky-50/60' : ''}`}
                   >
-                    {c.render(g, gameType)}
+                    {c.render(g, search)}
                   </td>
                 ))}
               </tr>

@@ -1,5 +1,6 @@
 import { Link, NavLink, Route, Routes } from 'react-router'
 import GlobalSearch from './components/GlobalSearch'
+import SeasonsProvider from './components/SeasonsProvider'
 import ComparePage from './pages/ComparePage'
 import GoaliesPage from './pages/GoaliesPage'
 import LeaderboardPage from './pages/LeaderboardPage'
@@ -56,6 +57,7 @@ export default function App() {
         </div>
       </nav>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+        <SeasonsProvider>
         <Routes>
           <Route path="/" element={<LeaderboardPage />} />
           <Route path="/players/:playerId" element={<PlayerPage />} />
@@ -65,6 +67,7 @@ export default function App() {
           <Route path="/teams/:teamId" element={<TeamPage />} />
           <Route path="*" element={<p className="text-slate-500">Page not found.</p>} />
         </Routes>
+        </SeasonsProvider>
       </main>
     </>
   )

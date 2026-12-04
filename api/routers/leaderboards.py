@@ -12,13 +12,14 @@ from api.schemas import (
     SkaterSort,
     TeamSeason,
 )
+from api.seasons import Season
 
 router = APIRouter(prefix="/leaderboards", tags=["leaderboards"])
 
 
 @router.get("/skaters")
 def skater_leaderboard(
-    season: int = 20242025,
+    season: Season,
     game_type: GameType = 2,
     position: Literal["F", "D"] | None = None,
     min_toi_5v5_minutes: Annotated[int, Query(ge=0)] = 0,
@@ -64,7 +65,7 @@ def skater_leaderboard(
 
 
 @router.get("/teams")
-def team_leaderboard(season: int = 20242025, game_type: GameType = 2) -> list[TeamSeason]:
+def team_leaderboard(season: Season, game_type: GameType = 2) -> list[TeamSeason]:
     """All teams for a season: at most 32 rows, so no paging; the client sorts."""
     query = sql.SQL("""
         select {columns}
@@ -78,7 +79,7 @@ def team_leaderboard(season: int = 20242025, game_type: GameType = 2) -> list[Te
 
 
 @router.get("/goalies")
-def goalie_leaderboard(season: int = 20242025, game_type: GameType = 2) -> list[GoalieSeason]:
+def goalie_leaderboard(season: Season, game_type: GameType = 2) -> list[GoalieSeason]:
     """Every goalie who played: ~100 rows, so no paging; the client sorts and filters by GP."""
     query = sql.SQL("""
         select {columns}

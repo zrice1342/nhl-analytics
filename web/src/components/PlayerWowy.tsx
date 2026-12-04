@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
-import type { GameType, SortOrder, Wowy } from '../api/types'
+import type { Scope, SortOrder, Wowy } from '../api/types'
 import { pct, toi } from '../format'
 import { GLOSSARY } from '../glossary'
-import { gameTypeSearch } from '../hooks/useGameType'
+import { scopeParams, useScopeSearch } from '../hooks/useScope'
 import { useSort } from '../hooks/useSort'
 import { sortRows, type SortValue } from '../sort'
 import Card from './Card'
@@ -35,7 +35,7 @@ interface Column {
   align?: 'left' | 'right'
   firstOrder?: SortOrder
   value: (w: Wowy) => SortValue
-  render: (w: Wowy, gameType: GameType) => ReactNode
+  render: (w: Wowy, search: string) => ReactNode
 }
 
 const COLUMNS: Column[] = [
@@ -45,10 +45,10 @@ const COLUMNS: Column[] = [
     align: 'left',
     firstOrder: 'asc',
     value: (w) => w.teammate_name,
-    render: (w, gameType) => (
+    render: (w, search) => (
       <>
         <Link
-          to={{ pathname: `/players/${w.teammate_id}`, search: gameTypeSearch(gameType) }}
+          to={{ pathname: `/players/${w.teammate_id}`, search }}
           className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
         >
           {w.teammate_name}
@@ -81,11 +81,12 @@ const COLUMNS: Column[] = [
   },
 ]
 
-export default function PlayerWowy({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function PlayerWowy({ playerId, scope }: { playerId: number; scope: Scope }) {
+  const search = useScopeSearch()
   const sort = useSort<string>('toi')
   const { data, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'wowy', gameType],
-    queryFn: ({ signal }) => getJson<Wowy[]>(`/players/${playerId}/wowy`, { game_type: gameType }, signal),
+    queryKey: ['player', playerId, 'wowy', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<Wowy[]>(`/players/${playerId}/wowy`, scopeParams(scope), signal),
   })
   const title = 'With or without you'
 
@@ -136,7 +137,7 @@ export default function PlayerWowy({ playerId, gameType }: { playerId: number; g
                       c.align === 'left' ? 'text-left' : 'text-right text-slate-700'
                     } ${c.key === active.key ? 'bg-sky-50/60' : ''}`}
                   >
-                    {c.render(w, gameType)}
+                    {c.render(w, search)}
                   </td>
                 ))}
               </tr>

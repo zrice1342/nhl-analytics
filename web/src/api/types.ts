@@ -10,6 +10,17 @@ export type SkaterSort =
   | 'impact_finishing' | 'impact_penalties'
 export type GameType = 2 | 3
 
+/** what a page shows: one season, regular season (2) or playoffs (3) */
+export interface Scope {
+  season: number
+  gameType: GameType
+}
+
+export interface SeasonInfo {
+  season: number
+  has_playoffs: boolean
+}
+
 export interface SkaterSeason {
   player_id: number
   player_name: string

@@ -19,6 +19,7 @@ from api.schemas import (
     UnitSeason,
     Wowy,
 )
+from api.seasons import Season
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -88,9 +89,7 @@ def get_player(player_id: int) -> Player:
 
 
 @router.get("/{player_id}/games")
-def list_player_games(
-    player_id: int, season: int = 20242025, game_type: GameType = 2
-) -> list[PlayerGame]:
+def list_player_games(player_id: int, season: Season, game_type: GameType = 2) -> list[PlayerGame]:
     with pool.connection() as conn:
         exists = conn.execute(
             "select 1 from analytics_marts.dim_players where player_id = %s",
@@ -133,9 +132,7 @@ def list_player_games(
 
 
 @router.get("/{player_id}/shots")
-def list_player_shots(
-    player_id: int, season: int = 20242025, game_type: GameType = 2
-) -> list[PlayerShot]:
+def list_player_shots(player_id: int, season: Season, game_type: GameType = 2) -> list[PlayerShot]:
     with pool.connection() as conn:
         exists = conn.execute(
             "select 1 from analytics_marts.dim_players where player_id = %s",
@@ -194,7 +191,7 @@ def list_player_seasons(player_id: int) -> list[PlayerSeason]:
 
 @router.get("/{player_id}/linemates")
 def list_player_linemates(
-    player_id: int, season: int = 20242025, game_type: GameType = 2
+    player_id: int, season: Season, game_type: GameType = 2
 ) -> list[UnitSeason]:
     """The 5v5 lines (forwards) or pairs (defence) this player was part of, most-used first."""
     query = sql.SQL("""
@@ -220,7 +217,7 @@ def list_player_linemates(
 
 @router.get("/{player_id}/situations")
 def list_player_situations(
-    player_id: int, season: int = 20242025, game_type: GameType = 2
+    player_id: int, season: Season, game_type: GameType = 2
 ) -> list[PlayerSituation]:
     """Season stats split by situation: all, 5v5, power play, penalty kill, other."""
     query = sql.SQL("""
@@ -267,9 +264,7 @@ def list_goalie_seasons(player_id: int) -> list[GoalieSeason]:
 
 
 @router.get("/{player_id}/goalie-games")
-def list_goalie_games(
-    player_id: int, season: int = 20242025, game_type: GameType = 2
-) -> list[GoalieGame]:
+def list_goalie_games(player_id: int, season: Season, game_type: GameType = 2) -> list[GoalieGame]:
     """One row per game he played in net, oldest first."""
     with pool.connection() as conn:
         _require_player(conn, player_id)
@@ -347,7 +342,7 @@ GOALIE_PERCENTILE_STATS = [
 
 
 @router.get("/{player_id}/percentiles")
-def get_percentiles(player_id: int, season: int = 20242025, game_type: GameType = 2) -> Percentiles:
+def get_percentiles(player_id: int, season: Season, game_type: GameType = 2) -> Percentiles:
     """Where the player ranks among his position group this season (skaters or goalies)."""
     with pool.connection() as conn:
         player = conn.execute(
@@ -398,7 +393,7 @@ WOWY_MIN_TOGETHER = {2: 50 * 60, 3: 10 * 60}
 
 
 @router.get("/{player_id}/wowy")
-def list_wowy(player_id: int, season: int = 20242025, game_type: GameType = 2) -> list[Wowy]:
+def list_wowy(player_id: int, season: Season, game_type: GameType = 2) -> list[Wowy]:
     """Each regular 5v5 teammate: results together, him without them, them without him."""
     with pool.connection() as conn:
         _require_player(conn, player_id)

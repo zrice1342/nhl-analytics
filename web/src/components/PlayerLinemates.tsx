@@ -1,16 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, UnitSeason } from '../api/types'
+import type { Scope, UnitSeason } from '../api/types'
 import Card from './Card'
 import UnitTable from './UnitTable'
+import { scopeParams } from '../hooks/useScope'
 
 const TOP_N = 5
 
-export default function PlayerLinemates({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function PlayerLinemates({ playerId, scope }: { playerId: number; scope: Scope }) {
   const { data: units, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'linemates', gameType],
+    queryKey: ['player', playerId, 'linemates', scope.season, scope.gameType],
     queryFn: ({ signal }) =>
-      getJson<UnitSeason[]>(`/players/${playerId}/linemates`, { game_type: gameType }, signal),
+      getJson<UnitSeason[]>(`/players/${playerId}/linemates`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load linemates: {error.message}</p>
@@ -33,7 +34,6 @@ export default function PlayerLinemates({ playerId, gameType }: { playerId: numb
     >
       <UnitTable
         units={units.slice(0, TOP_N)}
-        gameType={gameType}
         hidePlayerId={playerId}
         emptyText="No linemates with shift data."
       />

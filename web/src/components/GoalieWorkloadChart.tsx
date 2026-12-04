@@ -13,7 +13,7 @@ import {
 } from 'recharts'
 import { getJson } from '../api/client'
 import type { GoalieSeason } from '../api/types'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import Card from './Card'
 
 interface Point {
@@ -33,17 +33,18 @@ const MIN_GP = { 2: 25, 3: 5 } as const
  * Separates "good" from "sheltered by his defence".
  */
 export default function GoalieWorkloadChart() {
-  const [gameType] = useGameType()
+  const { scope } = useScope()
+  const search = useScopeSearch()
   const navigate = useNavigate()
   // same queryKey as the goalie leaderboard: one shared request
   const { data } = useQuery({
-    queryKey: ['leaderboard', 'goalies', gameType],
-    queryFn: ({ signal }) => getJson<GoalieSeason[]>('/leaderboards/goalies', { game_type: gameType }, signal),
+    queryKey: ['leaderboard', 'goalies', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<GoalieSeason[]>('/leaderboards/goalies', scopeParams(scope), signal),
     placeholderData: keepPreviousData,
   })
   if (!data) return null
 
-  const minGp = MIN_GP[gameType]
+  const minGp = MIN_GP[scope.gameType]
   const points: Point[] = data
     .filter((g) => g.gp >= minGp && g.xga_per60 !== null && g.gsax_per60 !== null)
     .map((g) => ({
@@ -117,7 +118,7 @@ export default function GoalieWorkloadChart() {
             isAnimationActive={false}
             onClick={(p) => {
               const g = p as unknown as Point
-              navigate({ pathname: `/players/${g.player_id}`, search: gameTypeSearch(gameType) })
+              navigate({ pathname: `/players/${g.player_id}`, search })
             }}
           >
             <LabelList dataKey="label" position="top" offset={6} fontSize={10} fill="#475569" />

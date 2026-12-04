@@ -1,0 +1,21 @@
+# Local warehouse: dbt builds here instead of on Neon, then only the serving tables get
+# published. Postgres 18 to match Neon. Port 5433 so it never clashes with another local
+# Postgres. Local-only password; the container is not exposed beyond localhost.
+services:
+  warehouse:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: nhl
+      POSTGRES_PASSWORD: nhl
+      POSTGRES_DB: warehouse
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - warehouse-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nhl -d warehouse"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  warehouse-data:

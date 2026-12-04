@@ -3,14 +3,14 @@ import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
 import type { Team } from '../api/types'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { useScopeSearch } from '../hooks/useScope'
 
 /**
  * "BOS/COL" -> a link to each team page. Uses the same cached team list as the search
  * box (one request for the whole app); until it loads, the plain text shows.
  */
 export default function TeamLinks({ teams, className = '' }: { teams: string; className?: string }) {
-  const [gameType] = useGameType()
+  const search = useScopeSearch()
   const { data } = useQuery({
     queryKey: ['teams'],
     queryFn: ({ signal }) => getJson<Team[]>('/teams', {}, signal),
@@ -29,7 +29,7 @@ export default function TeamLinks({ teams, className = '' }: { teams: string; cl
               abbrev
             ) : (
               <Link
-                to={{ pathname: `/teams/${id}`, search: gameTypeSearch(gameType) }}
+                to={{ pathname: `/teams/${id}`, search }}
                 className="hover:text-sky-700 hover:underline"
               >
                 {abbrev}

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, TeamSeason, UnitSeason } from '../api/types'
+import type { Scope, TeamSeason, UnitSeason } from '../api/types'
 import { dec, pct } from '../format'
 import { GLOSSARY } from '../glossary'
 import { useUnits } from '../hooks/useUnits'
@@ -8,10 +8,11 @@ import { leagueSpecialTeams, ordinal, rankOf, type LeagueSpecialTeams } from '..
 import Card from './Card'
 import StatGrid, { type Stat } from './StatGrid'
 import UnitTable from './UnitTable'
+import { scopeParams } from '../hooks/useScope'
 
 // special-teams units split up far more than lines (a team's top PK unit may have
 // ~45 minutes together), so they get a lower threshold than 5-on-5 lines
-const minToiFor = (gameType: GameType) => (gameType === 3 ? 3 : 10)
+const minToiFor = (scope: Scope) => (scope.gameType === 3 ? 3 : 10)
 
 function summaryStats(teams: TeamSeason[], league: LeagueSpecialTeams): Stat<TeamSeason>[] {
   const note = (value: (t: TeamSeason) => number | null, avg: string, lowerIsBetter = false) => (t: TeamSeason) => {
@@ -60,17 +61,17 @@ function summaryStats(teams: TeamSeason[], league: LeagueSpecialTeams): Stat<Tea
 
 interface Props {
   teamId: number
-  gameType: GameType
+  scope: Scope
   season: TeamSeason | undefined
 }
 
-export default function TeamSpecialTeams({ teamId, gameType, season }: Props) {
-  const minToi = minToiFor(gameType)
-  const units = useUnits(teamId, gameType, minToi)
+export default function TeamSpecialTeams({ teamId, scope, season }: Props) {
+  const minToi = minToiFor(scope)
+  const units = useUnits(teamId, scope, minToi)
   // same queryKey as the Teams standings page, so it's usually already cached
   const { data: teams } = useQuery({
-    queryKey: ['leaderboard', 'teams', gameType],
-    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', { game_type: gameType }, signal),
+    queryKey: ['leaderboard', 'teams', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', scopeParams(scope), signal),
   })
 
   if (units.error) return <p className="text-red-600">Failed to load units: {units.error.message}</p>
@@ -95,7 +96,6 @@ export default function TeamSpecialTeams({ teamId, gameType, season }: Props) {
           {units.isPending ? loading : (
             <UnitTable
               units={byType('PP')}
-              gameType={gameType}
               variant="pp"
               leagueRate={league?.ppXgfPer60}
               emptyText="No power-play unit with enough time together."
@@ -110,7 +110,6 @@ export default function TeamSpecialTeams({ teamId, gameType, season }: Props) {
           {units.isPending ? loading : (
             <UnitTable
               units={byType('PK')}
-              gameType={gameType}
               variant="pk"
               leagueRate={league?.pkXgaPer60}
               emptyText="No penalty-kill unit with enough time together."

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, PlayerSituation, Situation } from '../api/types'
+import type { PlayerSituation, Scope, Situation } from '../api/types'
 import { dec, pct } from '../format'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import Tooltip from './Tooltip'
+import { scopeParams } from '../hooks/useScope'
 
 const ROW_LABELS: Record<Situation, { label: string; description?: string }> = {
   all: { label: 'All situations' },
@@ -34,11 +35,11 @@ const COLUMNS: Column[] = [
 
 // A fixed 5-row breakdown, not a list: the row order (all, then each situation) is the
 // point, so it isn't sortable.
-export default function PlayerSituations({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function PlayerSituations({ playerId, scope }: { playerId: number; scope: Scope }) {
   const { data, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'situations', gameType],
+    queryKey: ['player', playerId, 'situations', scope.season, scope.gameType],
     queryFn: ({ signal }) =>
-      getJson<PlayerSituation[]>(`/players/${playerId}/situations`, { game_type: gameType }, signal),
+      getJson<PlayerSituation[]>(`/players/${playerId}/situations`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load situations: {error.message}</p>

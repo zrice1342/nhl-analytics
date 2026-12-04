@@ -7,6 +7,11 @@ from fastapi import Query
 from pydantic import BaseModel
 
 
+class SeasonInfo(BaseModel):
+    season: int
+    has_playoffs: bool
+
+
 class Team(BaseModel):
     team_id: int
     abbrev: str

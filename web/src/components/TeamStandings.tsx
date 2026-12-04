@@ -3,12 +3,12 @@ import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import type { TeamSeason } from '../api/types'
 import { dec, pct, signed } from '../format'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import { useSort } from '../hooks/useSort'
 import { sortRows } from '../sort'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
-import GameTypeToggle from './GameTypeToggle'
+import ScopeControls from './ScopeControls'
 import SortableTh from './SortableTh'
 
 type SortKey = keyof TeamSeason
@@ -79,12 +79,13 @@ const COLUMNS: Column[] = [
 ]
 
 export default function TeamStandings() {
-  const [gameType, setGameType] = useGameType()
+  const { scope } = useScope()
+  const search = useScopeSearch()
   const sort = useSort<SortKey>('points')
 
   const { data, error, isPending } = useQuery({
-    queryKey: ['leaderboard', 'teams', gameType],
-    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', { game_type: gameType }, signal),
+    queryKey: ['leaderboard', 'teams', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', scopeParams(scope), signal),
     placeholderData: keepPreviousData,
   })
 
@@ -95,7 +96,7 @@ export default function TeamStandings() {
   return (
     <Card flush>
       <div className="border-b border-slate-200 p-4">
-        <GameTypeToggle value={gameType} onChange={setGameType} />
+        <ScopeControls />
       </div>
 
       {error && <p className="p-4 text-red-600">Failed to load: {error.message}</p>}
@@ -127,7 +128,7 @@ export default function TeamStandings() {
                   <td className="py-2 pl-4 pr-3 tabular-nums text-slate-400 group-hover:bg-slate-50">{i + 1}</td>
                   <td className="sticky left-0 whitespace-nowrap bg-white py-2 pr-4 group-hover:bg-slate-50">
                     <Link
-                      to={{ pathname: `/teams/${t.team_id}`, search: gameTypeSearch(gameType) }}
+                      to={{ pathname: `/teams/${t.team_id}`, search }}
                       className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
                     >
                       {t.team_name}

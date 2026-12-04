@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, getJson } from '../api/client'
 import type { Player } from '../api/types'
-import GameTypeToggle from '../components/GameTypeToggle'
+import ScopeControls from '../components/ScopeControls'
 import GoalieGameLog from '../components/GoalieGameLog'
 import GoalieGsaxChart from '../components/GoalieGsaxChart'
 import GoalieSeasonCard from '../components/GoalieSeasonCard'
@@ -15,7 +15,7 @@ import PlayerSituations from '../components/PlayerSituations'
 import PlayerShotMap from '../components/PlayerShotMap'
 import PlayerXgfChart from '../components/PlayerXgfChart'
 import Tabs from '../components/Tabs'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { useScope, useScopeSearch } from '../hooks/useScope'
 import { useTab } from '../hooks/useTab'
 
 const TABS = [
@@ -32,7 +32,8 @@ export default function PlayerPage() {
   const { playerId } = useParams()
   const id = Number(playerId)
   const validId = Number.isInteger(id) && id > 0
-  const [gameType, setGameType] = useGameType()
+  const { scope } = useScope()
+  const search = useScopeSearch()
   const [tab, setTab] = useTab(TAB_IDS, 'overview')
   const { data: player, error, isPending } = useQuery({
     queryKey: ['player', id],
@@ -55,7 +56,7 @@ export default function PlayerPage() {
     <div className="space-y-6">
       <div>
         <Link
-          to={{ pathname: goalie ? '/goalies' : '/', search: gameTypeSearch(gameType) }}
+          to={{ pathname: goalie ? '/goalies' : '/', search }}
           className="text-sm text-slate-500 hover:text-slate-900"
         >
           ← {goalie ? 'Goalies' : 'Skaters'}
@@ -70,7 +71,7 @@ export default function PlayerPage() {
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <Link
-                to={{ pathname: `/teams/${player.current_team_id}`, search: gameTypeSearch(gameType) }}
+                to={{ pathname: `/teams/${player.current_team_id}`, search }}
                 title={`${player.current_team_abbrev} team stats and lines`}
                 className="rounded-md bg-slate-900 px-2 py-0.5 font-medium text-white hover:bg-sky-700"
               >
@@ -84,12 +85,12 @@ export default function PlayerPage() {
           </div>
           <div className="flex items-center gap-3">
             <Link
-              to={{ pathname: '/compare', search: `?a=${id}${gameType === 3 ? '&type=playoffs' : ''}` }}
+              to={{ pathname: '/compare', search: `${search ? `${search}&` : '?'}a=${id}` }}
               className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Compare
             </Link>
-            <GameTypeToggle value={gameType} onChange={setGameType} />
+            <ScopeControls />
           </div>
         </header>
       </div>
@@ -97,30 +98,30 @@ export default function PlayerPage() {
       <Tabs tabs={tabs} value={shownTab} onChange={setTab}>
         {goalie && shownTab === 'overview' && (
           <>
-            <GoalieSeasonCard playerId={id} gameType={gameType} />
-            <PlayerPercentiles playerId={id} gameType={gameType} />
-            <GoalieGsaxChart playerId={id} gameType={gameType} />
+            <GoalieSeasonCard playerId={id} scope={scope} />
+            <PlayerPercentiles playerId={id} scope={scope} />
+            <GoalieGsaxChart playerId={id} scope={scope} />
           </>
         )}
-        {goalie && shownTab === 'games' && <GoalieGameLog playerId={id} gameType={gameType} />}
+        {goalie && shownTab === 'games' && <GoalieGameLog playerId={id} scope={scope} />}
         {!goalie && tab === 'overview' && (
           <>
-            <PlayerSeasonCard playerId={id} gameType={gameType} />
-            <PlayerPercentiles playerId={id} gameType={gameType} />
-            <PlayerSituations playerId={id} gameType={gameType} />
+            <PlayerSeasonCard playerId={id} scope={scope} />
+            <PlayerPercentiles playerId={id} scope={scope} />
+            <PlayerSituations playerId={id} scope={scope} />
             <div className="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-              <PlayerShotMap playerId={id} gameType={gameType} />
-              <PlayerXgfChart playerId={id} gameType={gameType} />
+              <PlayerShotMap playerId={id} scope={scope} />
+              <PlayerXgfChart playerId={id} scope={scope} />
             </div>
           </>
         )}
         {!goalie && tab === 'linemates' && (
           <>
-            <PlayerLinemates playerId={id} gameType={gameType} />
-            <PlayerWowy playerId={id} gameType={gameType} />
+            <PlayerLinemates playerId={id} scope={scope} />
+            <PlayerWowy playerId={id} scope={scope} />
           </>
         )}
-        {!goalie && tab === 'games' && <PlayerGameLog playerId={id} gameType={gameType} />}
+        {!goalie && tab === 'games' && <PlayerGameLog playerId={id} scope={scope} />}
       </Tabs>
     </div>
   )

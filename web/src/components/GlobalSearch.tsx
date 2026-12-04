@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { getJson } from '../api/client'
 import type { PlayerSearchResult, Team } from '../api/types'
 import { useDebounced } from '../hooks/useDebounced'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { useScopeSearch } from '../hooks/useScope'
 
 interface Option {
   key: string
@@ -25,7 +25,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').to
  */
 export default function GlobalSearch() {
   const navigate = useNavigate()
-  const [gameType] = useGameType()
+  const search = useScopeSearch()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
@@ -85,7 +85,7 @@ export default function GlobalSearch() {
   const showList = open && typed.length >= 2
 
   function go(option: Option) {
-    navigate({ pathname: option.path, search: gameTypeSearch(gameType) })
+    navigate({ pathname: option.path, search })
     setText('')
     setOpen(false)
     inputRef.current?.blur()

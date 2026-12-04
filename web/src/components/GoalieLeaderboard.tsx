@@ -5,11 +5,11 @@ import { getJson } from '../api/client'
 import type { GameType, GoalieSeason } from '../api/types'
 import { dec, pct, signed, svPct } from '../format'
 import { GLOSSARY } from '../glossary'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import { useSort } from '../hooks/useSort'
 import { sortRows } from '../sort'
 import Card from './Card'
-import GameTypeToggle from './GameTypeToggle'
+import ScopeControls from './ScopeControls'
 import SortableTh from './SortableTh'
 import TeamLinks from './TeamLinks'
 
@@ -49,22 +49,19 @@ const MIN_GP_OPTIONS: Record<GameType, number[]> = { 2: [1, 10, 25, 40], 3: [1, 
 const DEFAULT_MIN_GP: Record<GameType, number> = { 2: 25, 3: 5 }
 
 export default function GoalieLeaderboard() {
-  const [gameType, setGameType] = useGameType()
+  const { scope } = useScope()
+  const search = useScopeSearch()
   const sort = useSort<SortKey>('gsax')
   // null = the default for the current game type, so switching type picks a sensible cut-off
   const [minGpChoice, setMinGpChoice] = useState<number | null>(null)
-  const minGp = minGpChoice ?? DEFAULT_MIN_GP[gameType]
+  const minGp = minGpChoice ?? DEFAULT_MIN_GP[scope.gameType]
 
   const { data, error, isPending } = useQuery({
-    queryKey: ['leaderboard', 'goalies', gameType],
-    queryFn: ({ signal }) => getJson<GoalieSeason[]>('/leaderboards/goalies', { game_type: gameType }, signal),
+    queryKey: ['leaderboard', 'goalies', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<GoalieSeason[]>('/leaderboards/goalies', scopeParams(scope), signal),
     placeholderData: keepPreviousData,
   })
 
-  function changeGameType(next: GameType) {
-    setMinGpChoice(null)
-    setGameType(next)
-  }
 
   // ~100 goalies: filter and sort in the browser, no extra requests
   const eligible = data ? data.filter((g) => g.gp >= minGp) : []
@@ -73,7 +70,7 @@ export default function GoalieLeaderboard() {
   return (
     <Card flush>
       <div className="flex flex-wrap items-center gap-4 border-b border-slate-200 p-4">
-        <GameTypeToggle value={gameType} onChange={changeGameType} />
+        <ScopeControls onChange={() => setMinGpChoice(null)} />
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Min GP
           <select
@@ -81,7 +78,7 @@ export default function GoalieLeaderboard() {
             onChange={(e) => setMinGpChoice(Number(e.target.value))}
             className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
           >
-            {MIN_GP_OPTIONS[gameType].map((n) => (
+            {MIN_GP_OPTIONS[scope.gameType].map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
@@ -120,7 +117,7 @@ export default function GoalieLeaderboard() {
                   <td className="py-2 pl-4 pr-3 tabular-nums text-slate-400 group-hover:bg-slate-50">{i + 1}</td>
                   <td className="sticky left-0 whitespace-nowrap bg-white py-2 pr-4 group-hover:bg-slate-50">
                     <Link
-                      to={{ pathname: `/players/${g.player_id}`, search: gameTypeSearch(gameType) }}
+                      to={{ pathname: `/players/${g.player_id}`, search }}
                       className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
                     >
                       {g.player_name}

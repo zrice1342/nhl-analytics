@@ -1,10 +1,11 @@
 import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, TeamShotMap as TeamShotMapData } from '../api/types'
+import type { Scope, TeamShotMap as TeamShotMapData } from '../api/types'
 import Card from './Card'
 import { BOARDS, toScreenX, toScreenY } from '../rink'
 import Rink from './Rink'
+import { scopeParams } from '../hooks/useScope'
 
 // Grid covering the offensive zone in feet (matches dbt agg_team_shot_bins)
 const X_BINS = Array.from({ length: 15 }, (_, i) => 25 + 5 * i) // 25..95
@@ -98,10 +99,10 @@ function RinkMap({ title, diff, team, league, scale }: { title: string; diff: Gr
   )
 }
 
-export default function TeamShotMap({ teamId, gameType }: { teamId: number; gameType: GameType }) {
+export default function TeamShotMap({ teamId, scope }: { teamId: number; scope: Scope }) {
   const { data, error, isPending } = useQuery({
-    queryKey: ['team', teamId, 'shot-map', gameType],
-    queryFn: ({ signal }) => getJson<TeamShotMapData>(`/teams/${teamId}/shot-map`, { game_type: gameType }, signal),
+    queryKey: ['team', teamId, 'shot-map', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<TeamShotMapData>(`/teams/${teamId}/shot-map`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load shot map: {error.message}</p>
@@ -127,7 +128,7 @@ export default function TeamShotMap({ teamId, gameType }: { teamId: number; game
     <Card
       title="5v5 shot locations vs league average"
       subtitle={`Unblocked shots per 60, smoothed. Volume: ${pctVsLeague(forRate)} taken, ${pctVsLeague(againstRate)} allowed vs league.${
-        gameType === 3 ? ' Playoff samples are small; read big patterns only.' : ''
+        scope.gameType === 3 ? ' Playoff samples are small; read big patterns only.' : ''
       }`}
     >
       <div className="grid gap-6 sm:grid-cols-2">

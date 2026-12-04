@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "boto3>=1.44.18",
     "dbt-postgres>=1.11.0",
     "fastapi>=0.165.0",
     "httpx>=0.28.1",

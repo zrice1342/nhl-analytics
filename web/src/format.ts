@@ -1,7 +1,5 @@
 // Display formatting shared by every table and card. Nulls render as an en dash:
 // "unknown" (e.g. games without NHL shift data) must never look like zero.
-export const SEASON = 20242025
-export const SEASON_LABEL = '2024–25'
 
 const DASH = '–'
 
@@ -18,8 +16,11 @@ export const signed = (v: number | null, digits = 1) =>
 
 export const dec = (v: number | null, digits = 2) => (v === null ? DASH : v.toFixed(digits))
 
-/** seconds -> "m:ss" */
-export const toi = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+/** seconds -> "m:ss"; round first, or 779.6 s would print as "12:60" */
+export const toi = (s: number) => {
+  const total = Math.round(s)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
 
 /** for/(for+against) from additive counts; null when unknown or no events */
 export const shareValue = (forValue: number | null, againstValue: number | null) =>

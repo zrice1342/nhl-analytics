@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
-import type { GameType, SortOrder, UnitSeason } from '../api/types'
+import type { SortOrder, UnitSeason } from '../api/types'
 import { dec, pct } from '../format'
 import { GLOSSARY } from '../glossary'
-import { gameTypeSearch } from '../hooks/useGameType'
+import { useScopeSearch } from '../hooks/useScope'
 import { useSort } from '../hooks/useSort'
 import { sortRows, type SortValue } from '../sort'
 import SortableTh from './SortableTh'
@@ -109,7 +109,6 @@ const COLUMNS_BY_VARIANT = { '5v5': EVEN_STRENGTH, pp: POWER_PLAY, pk: PENALTY_K
 
 interface UnitTableProps {
   units: UnitSeason[]
-  gameType: GameType
   variant?: keyof typeof COLUMNS_BY_VARIANT
   /** league-average xGF/60 (pp) or xGA/60 (pk): adds a "vs league" column */
   leagueRate?: number
@@ -118,7 +117,8 @@ interface UnitTableProps {
   emptyText: string
 }
 
-export default function UnitTable({ units, gameType, variant = '5v5', leagueRate, hidePlayerId, emptyText }: UnitTableProps) {
+export default function UnitTable({ units, variant = '5v5', leagueRate, hidePlayerId, emptyText }: UnitTableProps) {
+  const search = useScopeSearch()
   const sort = useSort<string>('toi')
   const columns =
     variant !== '5v5' && leagueRate ? [...COLUMNS_BY_VARIANT[variant], vsLeague(variant, leagueRate)] : COLUMNS_BY_VARIANT[variant]
@@ -156,7 +156,7 @@ export default function UnitTable({ units, gameType, variant = '5v5', leagueRate
                     <span key={p.player_id} className="whitespace-nowrap">
                       {i > 0 && <span className="px-1.5 text-slate-300">·</span>}
                       <Link
-                        to={{ pathname: `/players/${p.player_id}`, search: gameTypeSearch(gameType) }}
+                        to={{ pathname: `/players/${p.player_id}`, search }}
                         className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
                       >
                         {p.player_name}

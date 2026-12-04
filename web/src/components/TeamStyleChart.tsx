@@ -13,7 +13,7 @@ import {
 } from 'recharts'
 import { getJson } from '../api/client'
 import type { TeamSeason } from '../api/types'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import Card from './Card'
 
 interface Point {
@@ -31,11 +31,12 @@ const axisTick = { fontSize: 12, fill: '#64748b' }
  * axis flipped so "up and right" is always good; league averages split the four styles.
  */
 export default function TeamStyleChart() {
-  const [gameType] = useGameType()
+  const { scope } = useScope()
+  const search = useScopeSearch()
   const navigate = useNavigate()
   const { data: teams } = useQuery({
-    queryKey: ['leaderboard', 'teams', gameType],
-    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', { game_type: gameType }, signal),
+    queryKey: ['leaderboard', 'teams', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', scopeParams(scope), signal),
     placeholderData: keepPreviousData,
   })
   if (!teams) return null
@@ -115,7 +116,7 @@ export default function TeamStyleChart() {
               isAnimationActive={false}
               onClick={(p) => {
                 const team = p as unknown as Point
-                navigate({ pathname: `/teams/${team.team_id}`, search: gameTypeSearch(gameType) })
+                navigate({ pathname: `/teams/${team.team_id}`, search })
               }}
             >
               <LabelList dataKey="abbrev" position="top" offset={6} fontSize={11} fill="#334155" />

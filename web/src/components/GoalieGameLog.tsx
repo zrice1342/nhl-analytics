@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, GoalieGame, SortOrder } from '../api/types'
+import type { GoalieGame, Scope, SortOrder } from '../api/types'
 import { dec, signed, svPct, toi } from '../format'
 import { GLOSSARY } from '../glossary'
 import { useSort } from '../hooks/useSort'
 import { sortRows, type SortValue } from '../sort'
 import Card from './Card'
 import SortableTh from './SortableTh'
+import { scopeParams } from '../hooks/useScope'
 
 const DECISION_LABEL: Record<string, string> = { W: 'W', L: 'L', O: 'OTL' }
 /** W > OT loss > L > no decision, for sorting */
@@ -78,12 +79,12 @@ const COLUMNS: Column[] = [
   { key: 'toi', label: 'TOI', description: GLOSSARY.gameToi, value: (g) => g.toi_seconds, render: (g) => toi(g.toi_seconds) },
 ]
 
-export default function GoalieGameLog({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function GoalieGameLog({ playerId, scope }: { playerId: number; scope: Scope }) {
   const sort = useSort<string>('date', 'asc')
   const { data: games, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'goalie-games', gameType],
+    queryKey: ['player', playerId, 'goalie-games', scope.season, scope.gameType],
     queryFn: ({ signal }) =>
-      getJson<GoalieGame[]>(`/players/${playerId}/goalie-games`, { game_type: gameType }, signal),
+      getJson<GoalieGame[]>(`/players/${playerId}/goalie-games`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load games: {error.message}</p>
@@ -91,7 +92,7 @@ export default function GoalieGameLog({ playerId, gameType }: { playerId: number
   if (games.length === 0) {
     return (
       <Card title="Game log">
-        <p className="text-sm text-slate-500">{gameType === 3 ? 'No playoff games.' : 'No games.'}</p>
+        <p className="text-sm text-slate-500">{scope.gameType === 3 ? 'No playoff games.' : 'No games.'}</p>
       </Card>
     )
   }

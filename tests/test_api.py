@@ -458,3 +458,17 @@ def test_teams_have_full_names(client):
     assert len(teams) == 32
     assert teams["TOR"]["full_name"] == "Toronto Maple Leafs"
     assert teams["UTA"]["full_name"] == "Utah Hockey Club"  # not "Utah Utah Hockey Club"
+
+
+def test_seasons_and_default_season(client):
+    seasons = client.get("/seasons").json()
+    assert seasons, "no seasons"
+    assert [s["season"] for s in seasons] == sorted((s["season"] for s in seasons), reverse=True)
+    assert {"season": 20242025, "has_playoffs": True} in seasons
+    # no season = the latest one
+    latest = seasons[0]["season"]
+    default = client.get("/leaderboards/teams").json()
+    explicit = client.get("/leaderboards/teams", params={"season": latest}).json()
+    assert default == explicit
+    # a season with no data is empty, not an error
+    assert client.get("/leaderboards/teams", params={"season": 19001901}).json() == []

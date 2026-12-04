@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, PlayerGame } from '../api/types'
+import type { PlayerGame, Scope } from '../api/types'
 import Card from './Card'
 import XgfTrendChart from './XgfTrendChart'
+import { scopeParams } from '../hooks/useScope'
 
 const WINDOW = 5
 
-export default function PlayerXgfChart({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function PlayerXgfChart({ playerId, scope }: { playerId: number; scope: Scope }) {
   // same queryKey as PlayerGameLog: React Query dedupes, so this costs no extra request
   const { data: games } = useQuery({
-    queryKey: ['player', playerId, 'games', gameType],
+    queryKey: ['player', playerId, 'games', scope.season, scope.gameType],
     queryFn: ({ signal }) =>
-      getJson<PlayerGame[]>(`/players/${playerId}/games`, { game_type: gameType }, signal),
+      getJson<PlayerGame[]>(`/players/${playerId}/games`, scopeParams(scope), signal),
   })
   if (!games) return null
 

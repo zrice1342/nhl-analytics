@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, TeamSeason } from '../api/types'
+import type { Scope, TeamSeason } from '../api/types'
 import { GLOSSARY } from '../glossary'
 import { ordinal, rankOf } from '../league'
 import Breakdown, { type BreakdownItem } from './Breakdown'
 import Card from './Card'
+import { scopeParams } from '../hooks/useScope'
 
 const PARTS: { label: string; description: string; value: (t: TeamSeason) => number }[] = [
   { label: '5v5 play (xG)', description: GLOSSARY.gdXg5v5, value: (t) => t.gd_xg_5v5 },
@@ -15,11 +16,11 @@ const PARTS: { label: string; description: string; value: (t: TeamSeason) => num
   { label: 'Empty-net goals', description: GLOSSARY.gdEmptyNet, value: (t) => t.gd_empty_net },
 ]
 
-export default function TeamGoalBreakdown({ season, gameType }: { season: TeamSeason; gameType: GameType }) {
+export default function TeamGoalBreakdown({ season, scope }: { season: TeamSeason; scope: Scope }) {
   // the same request as the standings page, so it is usually already cached
   const { data: teams } = useQuery({
-    queryKey: ['leaderboard', 'teams', gameType],
-    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', { game_type: gameType }, signal),
+    queryKey: ['leaderboard', 'teams', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<TeamSeason[]>('/leaderboards/teams', scopeParams(scope), signal),
   })
 
   const rankNote = (value: (t: TeamSeason) => number) => {

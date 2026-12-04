@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, SortOrder, TeamGoalie, TeamRoster as Roster, TeamSkater } from '../api/types'
+import type { Scope, SortOrder, TeamGoalie, TeamRoster as Roster, TeamSkater } from '../api/types'
 import { dec, pct, signed, svPct, toi } from '../format'
 import { GLOSSARY } from '../glossary'
-import { gameTypeSearch } from '../hooks/useGameType'
+import { scopeParams, useScopeSearch } from '../hooks/useScope'
 import { useSort } from '../hooks/useSort'
 import { sortRows, type SortValue } from '../sort'
 import Card from './Card'
@@ -28,7 +28,7 @@ interface Column<T> {
 }
 
 /** the name column, linking to the player page with the same regular season / playoffs choice */
-function nameColumn<T extends Player>(gameType: GameType): Column<T> {
+function nameColumn<T extends Player>(search: string): Column<T> {
   return {
     key: 'name',
     label: 'Player',
@@ -37,7 +37,7 @@ function nameColumn<T extends Player>(gameType: GameType): Column<T> {
     value: (p) => p.full_name,
     render: (p) => (
       <Link
-        to={{ pathname: `/players/${p.player_id}`, search: gameTypeSearch(gameType) }}
+        to={{ pathname: `/players/${p.player_id}`, search }}
         className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
       >
         {p.full_name}
@@ -144,10 +144,11 @@ function RosterTable<T extends Player>({
  * Everyone who played for the team, by position group. Totals are for games with this
  * team only, so a traded player shows just his part of the season here.
  */
-export default function TeamRoster({ teamId, abbrev, gameType }: { teamId: number; abbrev: string; gameType: GameType }) {
+export default function TeamRoster({ teamId, abbrev, scope }: { teamId: number; abbrev: string; scope: Scope }) {
+  const search = useScopeSearch()
   const { data, error, isPending } = useQuery({
-    queryKey: ['team', teamId, 'players', gameType],
-    queryFn: ({ signal }) => getJson<Roster>(`/teams/${teamId}/players`, { game_type: gameType }, signal),
+    queryKey: ['team', teamId, 'players', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<Roster>(`/teams/${teamId}/players`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load roster: {error.message}</p>
@@ -160,21 +161,21 @@ export default function TeamRoster({ teamId, abbrev, gameType }: { teamId: numbe
         title="Forwards"
         subtitle={subtitle(data.forwards.length)}
         rows={data.forwards}
-        columns={[nameColumn<TeamSkater>(gameType), POSITION, ...SKATER_STATS]}
+        columns={[nameColumn<TeamSkater>(search), POSITION, ...SKATER_STATS]}
         defaultSort="p"
       />
       <RosterTable
         title="Defence"
         subtitle={subtitle(data.defence.length)}
         rows={data.defence}
-        columns={[nameColumn<TeamSkater>(gameType), ...SKATER_STATS]}
+        columns={[nameColumn<TeamSkater>(search), ...SKATER_STATS]}
         defaultSort="p"
       />
       <RosterTable
         title="Goalies"
         subtitle={subtitle(data.goalies.length)}
         rows={data.goalies}
-        columns={[nameColumn<TeamGoalie>(gameType), ...GOALIE_STATS]}
+        columns={[nameColumn<TeamGoalie>(search), ...GOALIE_STATS]}
         defaultSort="gp"
       />
     </>

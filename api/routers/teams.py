@@ -5,6 +5,7 @@ from psycopg import sql
 
 from api.db import pool
 from api.schemas import GameType, Team, TeamGame, TeamRoster, TeamSeason, TeamShotMap, UnitSeason
+from api.seasons import Season
 
 router = APIRouter(prefix="/teams", tags=["teams"])
 
@@ -53,9 +54,7 @@ def list_team_seasons(team_id: int) -> list[TeamSeason]:
 
 
 @router.get("/{team_id}/games")
-def list_team_games(
-    team_id: int, season: int = 20242025, game_type: GameType = 2
-) -> list[TeamGame]:
+def list_team_games(team_id: int, season: Season, game_type: GameType = 2) -> list[TeamGame]:
     """One row per game, oldest first. Scores are the official final (a shootout win counts 1 goal)."""
     with pool.connection() as conn:
         _require_team(conn, team_id)
@@ -93,7 +92,7 @@ def list_team_games(
 
 
 @router.get("/{team_id}/players")
-def team_roster(team_id: int, season: int = 20242025, game_type: GameType = 2) -> TeamRoster:
+def team_roster(team_id: int, season: Season, game_type: GameType = 2) -> TeamRoster:
     """Everyone who played for the team, split into forwards, defence and goalies.
 
     Totals cover only games for THIS team, so a traded player shows his part of the
@@ -192,7 +191,7 @@ def team_roster(team_id: int, season: int = 20242025, game_type: GameType = 2) -
 @router.get("/{team_id}/lines")
 def list_team_lines(
     team_id: int,
-    season: int = 20242025,
+    season: Season,
     game_type: GameType = 2,
     unit_type: Literal["F", "D", "PP", "PK"] | None = None,
     min_toi_minutes: Annotated[int, Query(ge=0)] = 0,
@@ -222,7 +221,7 @@ def list_team_lines(
 
 
 @router.get("/{team_id}/shot-map")
-def team_shot_map(team_id: int, season: int = 20242025, game_type: GameType = 2) -> TeamShotMap:
+def team_shot_map(team_id: int, season: Season, game_type: GameType = 2) -> TeamShotMap:
     """5v5 unblocked shot counts per 5 ft bin, for/against this team and league-wide.
 
     Counts plus TOI (not rates) so the client can smooth first, then divide:

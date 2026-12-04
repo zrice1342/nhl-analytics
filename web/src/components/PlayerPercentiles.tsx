@@ -1,13 +1,13 @@
 import { ApiError } from '../api/client'
-import type { GameType } from '../api/types'
+import type { Scope } from '../api/types'
 import { usePercentiles } from '../hooks/usePercentiles'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import PercentileBars from './PercentileBars'
 import Tooltip from './Tooltip'
 
-export default function PlayerPercentiles({ playerId, gameType }: { playerId: number; gameType: GameType }) {
-  const { data, error, isPending } = usePercentiles(playerId, gameType)
+export default function PlayerPercentiles({ playerId, scope }: { playerId: number; scope: Scope }) {
+  const { data, error, isPending } = usePercentiles(playerId, scope)
   const title = <Tooltip text={GLOSSARY.percentiles}>How he ranks</Tooltip>
 
   if (error instanceof ApiError && error.status === 404) return null

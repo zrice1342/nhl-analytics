@@ -1,18 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getJson } from '../api/client'
-import type { GameType, GoalieGame } from '../api/types'
+import type { GoalieGame, Scope } from '../api/types'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import TooltipText from './Tooltip'
+import { scopeParams } from '../hooks/useScope'
 
 /** running GSAx total through the season: streaks show as slopes, slumps as dips */
-export default function GoalieGsaxChart({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function GoalieGsaxChart({ playerId, scope }: { playerId: number; scope: Scope }) {
   // same queryKey as the goalie game log: one shared request
   const { data: games } = useQuery({
-    queryKey: ['player', playerId, 'goalie-games', gameType],
+    queryKey: ['player', playerId, 'goalie-games', scope.season, scope.gameType],
     queryFn: ({ signal }) =>
-      getJson<GoalieGame[]>(`/players/${playerId}/goalie-games`, { game_type: gameType }, signal),
+      getJson<GoalieGame[]>(`/players/${playerId}/goalie-games`, scopeParams(scope), signal),
   })
   if (!games || games.length < 2) return null
 

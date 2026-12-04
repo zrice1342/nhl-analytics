@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import type { GameType, UnitSeason } from '../api/types'
+import type { Scope, UnitSeason } from '../api/types'
 import { useUnits } from '../hooks/useUnits'
 import Card from './Card'
 import UnitTable from './UnitTable'
 
-export default function TeamLines({ teamId, gameType }: { teamId: number; gameType: GameType }) {
+export default function TeamLines({ teamId, scope }: { teamId: number; scope: Scope }) {
   // raw text so the box can be emptied while typing (same pattern as the skater leaderboard)
   const [minToiInput, setMinToiInput] = useState('')
-  const defaultMin = gameType === 3 ? 10 : 30
+  const defaultMin = scope.gameType === 3 ? 10 : 30
   const minToi = minToiInput === '' ? defaultMin : Math.max(0, Math.floor(Number(minToiInput) || 0))
 
-  const even = useUnits(teamId, gameType, minToi)
+  const even = useUnits(teamId, scope, minToi)
 
   if (even.error) return <p className="text-red-600">Failed to load lines: {even.error.message}</p>
 
@@ -37,12 +37,12 @@ export default function TeamLines({ teamId, gameType }: { teamId: number; gameTy
     <div className="space-y-6">
       <Card flush title="Forward lines" subtitle="5-on-5 trios by time on ice together, from NHL shift data" actions={filter}>
         {even.isPending ? loading : (
-          <UnitTable units={byType(even.data, 'F')} gameType={gameType} emptyText={`No line has ${minToi}+ minutes together.`} />
+          <UnitTable units={byType(even.data, 'F')} emptyText={`No line has ${minToi}+ minutes together.`} />
         )}
       </Card>
       <Card flush title="Defence pairs" subtitle="5-on-5 pairs by time on ice together">
         {even.isPending ? loading : (
-          <UnitTable units={byType(even.data, 'D')} gameType={gameType} emptyText={`No pair has ${minToi}+ minutes together.`} />
+          <UnitTable units={byType(even.data, 'D')} emptyText={`No pair has ${minToi}+ minutes together.`} />
         )}
       </Card>
     </div>

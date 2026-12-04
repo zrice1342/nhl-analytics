@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, TeamGame } from '../api/types'
+import type { Scope, TeamGame } from '../api/types'
 import { dec, pct, share } from '../format'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import Tooltip from './Tooltip'
+import { scopeParams } from '../hooks/useScope'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS
@@ -42,11 +43,11 @@ function summarize(games: TeamGame[]) {
   }
 }
 
-export default function TeamSplits({ teamId, gameType }: { teamId: number; gameType: GameType }) {
+export default function TeamSplits({ teamId, scope }: { teamId: number; scope: Scope }) {
   // same queryKey as the game log and xGF chart: one shared request
   const { data: games, error, isPending } = useQuery({
-    queryKey: ['team', teamId, 'games', gameType],
-    queryFn: ({ signal }) => getJson<TeamGame[]>(`/teams/${teamId}/games`, { game_type: gameType }, signal),
+    queryKey: ['team', teamId, 'games', scope.season, scope.gameType],
+    queryFn: ({ signal }) => getJson<TeamGame[]>(`/teams/${teamId}/games`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load games: {error.message}</p>

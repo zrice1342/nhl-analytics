@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, PlayerGame, SortOrder } from '../api/types'
+import type { PlayerGame, Scope, SortOrder } from '../api/types'
 import { share, shareValue, toi } from '../format'
 import { GLOSSARY } from '../glossary'
 import { useSort } from '../hooks/useSort'
 import { resultRank, sortRows, type SortValue } from '../sort'
 import Card from './Card'
 import SortableTh from './SortableTh'
+import { scopeParams } from '../hooks/useScope'
 
 interface Column {
   key: string
@@ -71,12 +72,12 @@ const COLUMNS: Column[] = [
   },
 ]
 
-export default function PlayerGameLog({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function PlayerGameLog({ playerId, scope }: { playerId: number; scope: Scope }) {
   const sort = useSort<string>('date', 'asc')
   const { data: games, error, isPending } = useQuery({
-    queryKey: ['player', playerId, 'games', gameType],
+    queryKey: ['player', playerId, 'games', scope.season, scope.gameType],
     queryFn: ({ signal }) =>
-      getJson<PlayerGame[]>(`/players/${playerId}/games`, { game_type: gameType }, signal),
+      getJson<PlayerGame[]>(`/players/${playerId}/games`, scopeParams(scope), signal),
   })
 
   if (error) return <p className="text-red-600">Failed to load games: {error.message}</p>
@@ -84,7 +85,7 @@ export default function PlayerGameLog({ playerId, gameType }: { playerId: number
   if (games.length === 0) {
     return (
       <Card title="Game log">
-        <p className="text-sm text-slate-500">{gameType === 3 ? 'No playoff games.' : 'No games.'}</p>
+        <p className="text-sm text-slate-500">{scope.gameType === 3 ? 'No playoff games.' : 'No games.'}</p>
       </Card>
     )
   }

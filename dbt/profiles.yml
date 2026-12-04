@@ -11,3 +11,15 @@ nhl:
       schema: analytics
       sslmode: require
       threads: 4
+    # local Docker Postgres (docker-compose.yml); CI uses the same target against a
+    # throwaway service container
+    warehouse:
+      type: postgres
+      host: "{{ env_var('WAREHOUSE_HOST', 'localhost') }}"
+      user: "{{ env_var('WAREHOUSE_USER', 'nhl') }}"
+      password: "{{ env_var('WAREHOUSE_PASSWORD', 'nhl') }}"
+      dbname: "{{ env_var('WAREHOUSE_DB', 'warehouse') }}"
+      port: "{{ env_var('WAREHOUSE_PORT', '5433') | as_number }}"
+      schema: analytics
+      sslmode: disable
+      threads: 4

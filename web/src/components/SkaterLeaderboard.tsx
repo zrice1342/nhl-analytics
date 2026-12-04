@@ -4,11 +4,11 @@ import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import type { SkaterLeaderboardPage, SkaterSeason, SkaterSort, SortOrder } from '../api/types'
 import { dec, pct, signed, signedPct, toi } from '../format'
-import { gameTypeSearch, useGameType } from '../hooks/useGameType'
+import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import { useTab } from '../hooks/useTab'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
-import GameTypeToggle from './GameTypeToggle'
+import ScopeControls from './ScopeControls'
 import SortableTh from './SortableTh'
 import TeamLinks from './TeamLinks'
 
@@ -92,7 +92,8 @@ const VIEWS: Record<View, { label: string; columns: Column[]; sort: SkaterSort; 
 const VIEW_IDS = Object.keys(VIEWS) as View[]
 
 export default function SkaterLeaderboard() {
-  const [gameType, setGameType] = useGameType()
+  const { scope } = useScope()
+  const search = useScopeSearch()
   const [position, setPosition] = useState<Position>(undefined)
   const [view, setView] = useTab(VIEW_IDS, 'scoring')
   const columns = VIEWS[view].columns
@@ -104,11 +105,11 @@ export default function SkaterLeaderboard() {
   const [offset, setOffset] = useState(0)
 
   const { data, error, isPending, isFetching } = useQuery({
-    queryKey: ['leaderboard', 'skaters', { gameType, position, sort, order, minToi, offset }],
+    queryKey: ['leaderboard', 'skaters', { ...scopeParams(scope), position, sort, order, minToi, offset }],
     queryFn: ({ signal }) =>
       getJson<SkaterLeaderboardPage>(
         '/leaderboards/skaters',
-        { game_type: gameType, position, sort, order, min_toi_5v5_minutes: minToi, limit: PAGE_SIZE, offset },
+        { ...scopeParams(scope), position, sort, order, min_toi_5v5_minutes: minToi, limit: PAGE_SIZE, offset },
         signal,
       ),
     placeholderData: keepPreviousData,
@@ -151,13 +152,7 @@ export default function SkaterLeaderboard() {
           </button>
         ))}
       </div>
-      <GameTypeToggle
-        value={gameType}
-        onChange={(t) => {
-          setGameType(t)
-          setOffset(0)
-        }}
-      />
+      <ScopeControls onChange={() => setOffset(0)} />
       <label className="flex items-center gap-2 text-slate-600">
         Position
         <select
@@ -232,7 +227,7 @@ export default function SkaterLeaderboard() {
                     </td>
                     <td className="sticky left-0 whitespace-nowrap bg-white py-2 pr-4 font-medium group-hover:bg-slate-50">
                       <Link
-                        to={{ pathname: `/players/${row.player_id}`, search: gameTypeSearch(gameType) }}
+                        to={{ pathname: `/players/${row.player_id}`, search }}
                         className="text-slate-900 hover:text-sky-700 hover:underline"
                       >
                         {row.player_name}

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
-import type { GameType, GoalieSeason } from '../api/types'
-import { SEASON, SEASON_LABEL, dec, pct, signed, svPct, toi } from '../format'
+import type { GoalieSeason, Scope } from '../api/types'
+import { dec, pct, signed, svPct, toi } from '../format'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import StatGrid, { type Stat } from './StatGrid'
+import { seasonLabel } from '../seasons'
 
 const RESULTS: Stat<GoalieSeason>[] = [
   { label: 'GP', render: (g) => g.gp },
@@ -43,23 +44,23 @@ const DANGER: Stat<GoalieSeason>[] = [
   { label: 'Really bad starts', description: GLOSSARY.reallyBadStarts, render: (g) => g.really_bad_starts },
 ]
 
-export default function GoalieSeasonCard({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+export default function GoalieSeasonCard({ playerId, scope }: { playerId: number; scope: Scope }) {
   // one request for every season/game type; the toggle just picks a row
   const { data, error, isPending } = useQuery({
     queryKey: ['player', playerId, 'goalie-seasons'],
     queryFn: ({ signal }) => getJson<GoalieSeason[]>(`/players/${playerId}/goalie-seasons`, {}, signal),
   })
 
-  const title = `${SEASON_LABEL} ${gameType === 3 ? 'playoffs' : 'regular season'}`
+  const title = `${seasonLabel(scope.season)} ${scope.gameType === 3 ? 'playoffs' : 'regular season'}`
 
   if (error) return <p className="text-red-600">Failed to load season totals: {error.message}</p>
   if (isPending) return <Card title={title}><p className="text-sm text-slate-500">Loading…</p></Card>
 
-  const row = data.find((s) => s.season === SEASON && s.game_type === gameType)
+  const row = data.find((s) => s.season === scope.season && s.game_type === scope.gameType)
   if (!row) {
     return (
       <Card title={title}>
-        <p className="text-sm text-slate-500">{gameType === 3 ? 'No playoff games.' : 'No regular-season games.'}</p>
+        <p className="text-sm text-slate-500">{scope.gameType === 3 ? 'No playoff games.' : 'No regular-season games.'}</p>
       </Card>
     )
   }
