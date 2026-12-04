@@ -190,6 +190,9 @@ def test_team_leaderboard_is_consistent(client):
     assert sum(t["pp_opportunities"] for t in teams) == sum(t["times_shorthanded"] for t in teams)
     assert sum(t["pp_goals"] for t in teams) == sum(t["pp_goals_against"] for t in teams)
     assert sum(t["goals_for"] for t in teams) == sum(t["goals_against"] for t in teams)
+    # every power-play minute and chance is another team's penalty kill
+    assert sum(t["pp_toi_seconds"] for t in teams) == sum(t["pk_toi_seconds"] for t in teams)
+    assert abs(sum(t["pp_xgf"] for t in teams) - sum(t["pk_xga"] for t in teams)) < 1e-6
 
 
 def test_team_seasons_and_404(client):

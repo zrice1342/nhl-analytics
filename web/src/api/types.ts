@@ -120,7 +120,14 @@ export interface TeamSeason {
   pp_goals_against: number
   times_shorthanded: number
   pk_pct: number | null
+  pp_toi_seconds: number
+  pk_toi_seconds: number
+  pp_xgf: number
+  pk_xga: number
   pp_xgf_per60: number | null
+  pk_xga_per60: number | null
+  pp_goals_per60: number | null
+  pk_goals_against_per60: number | null
   toi_5v5_seconds: number
   cf_pct_5v5: number | null
   xgf_pct_5v5: number | null

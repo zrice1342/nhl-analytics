@@ -78,4 +78,13 @@ export const GLOSSARY = {
   onIceXgfPer60: 'Expected goals his team creates per 60 minutes with him on the ice. Higher is better.',
   onIceXgaPer60:
     'Expected goals his team allows per 60 minutes with him on the ice. Lower is better: the simplest good defensive number.',
+
+  // ---- league comparisons ----
+  pkXgaPer60Team: 'Expected goals allowed per 60 minutes of penalty kill. Lower is better.',
+  powerPlaysDrawn: 'Power plays the team got: how often opponents took penalties against them.',
+  timesShorthanded: 'Penalties that put the team down a skater. Fewer is better.',
+  vsLeaguePp:
+    'This unit’s chance creation (xGF/60) compared with the league-average power play. Units with few minutes swing a lot.',
+  vsLeaguePk:
+    'Chances this unit allows (xGA/60) compared with the league-average penalty kill. Units with few minutes swing a lot.',
 } as const

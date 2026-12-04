@@ -81,20 +81,47 @@ const PENALTY_KILL: Column[] = [
   },
 ]
 
+/**
+ * "18% better" / "12% worse" than the league-average unit. Positive always means good:
+ * more chances created on the power play, fewer allowed on the penalty kill.
+ */
+function vsLeague(variant: 'pp' | 'pk', leagueRate: number): Column {
+  const value = (u: UnitSeason) => {
+    const rate = variant === 'pp' ? u.xgf_per60 : u.xga_per60
+    if (rate === null) return null
+    return variant === 'pp' ? rate / leagueRate - 1 : 1 - rate / leagueRate
+  }
+  return {
+    key: 'vs',
+    label: 'vs league',
+    description: variant === 'pp' ? GLOSSARY.vsLeaguePp : GLOSSARY.vsLeaguePk,
+    value,
+    render: (u) => {
+      const r = value(u)
+      if (r === null) return '–'
+      const p = Math.round(Math.abs(r) * 100)
+      return p === 0 ? 'average' : `${p}% ${r > 0 ? 'better' : 'worse'}`
+    },
+  }
+}
+
 const COLUMNS_BY_VARIANT = { '5v5': EVEN_STRENGTH, pp: POWER_PLAY, pk: PENALTY_KILL }
 
 interface UnitTableProps {
   units: UnitSeason[]
   gameType: GameType
   variant?: keyof typeof COLUMNS_BY_VARIANT
+  /** league-average xGF/60 (pp) or xGA/60 (pk): adds a "vs league" column */
+  leagueRate?: number
   /** on a player page, show only his linemates, not himself */
   hidePlayerId?: number
   emptyText: string
 }
 
-export default function UnitTable({ units, gameType, variant = '5v5', hidePlayerId, emptyText }: UnitTableProps) {
+export default function UnitTable({ units, gameType, variant = '5v5', leagueRate, hidePlayerId, emptyText }: UnitTableProps) {
   const sort = useSort<string>('toi')
-  const columns = COLUMNS_BY_VARIANT[variant]
+  const columns =
+    variant !== '5v5' && leagueRate ? [...COLUMNS_BY_VARIANT[variant], vsLeague(variant, leagueRate)] : COLUMNS_BY_VARIANT[variant]
   if (units.length === 0) return <p className="px-5 pb-5 text-sm text-slate-500">{emptyText}</p>
 
   const active = columns.find((c) => c.key === sort.key) ?? TOI

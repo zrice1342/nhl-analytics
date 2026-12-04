@@ -165,7 +165,14 @@ class TeamSeason(BaseModel):
     pp_goals_against: int
     times_shorthanded: int
     pk_pct: float | None
+    pp_toi_seconds: int
+    pk_toi_seconds: int
+    pp_xgf: float
+    pk_xga: float
     pp_xgf_per60: float | None
+    pk_xga_per60: float | None
+    pp_goals_per60: float | None
+    pk_goals_against_per60: float | None
     toi_5v5_seconds: int
     cf_pct_5v5: float | None
     xgf_pct_5v5: float | None

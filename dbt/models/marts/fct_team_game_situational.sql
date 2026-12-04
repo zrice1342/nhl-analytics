@@ -50,10 +50,24 @@ counts_5v5 as (
     group by 1, 2
 ),
 
-pp_xg as (
-    select game_id, shooting_team_id as team_id, coalesce(sum(xg), 0) as pp_xgf
+special_xg as (
+    -- power-play shots: xG for the shooting team's PP, against the other team's PK
+    select game_id, shooting_team_id as team_id, coalesce(sum(xg), 0) as pp_xgf, 0::float as pk_xga
     from {{ ref('fct_shots_xg') }}
-    where strength_state = 'pp'
+    where shooter_situation = 'pp'
+    group by 1, 2
+
+    union all
+
+    select game_id, defending_team_id, 0::float, coalesce(sum(xg), 0)
+    from {{ ref('fct_shots_xg') }}
+    where shooter_situation = 'pp'
+    group by 1, 2
+),
+
+special_xg_by_team as (
+    select game_id, team_id, sum(pp_xgf) as pp_xgf, sum(pk_xga) as pk_xga
+    from special_xg
     group by 1, 2
 ),
 
@@ -64,9 +78,8 @@ team_segments as (
         g.home_team_id                                      as team_id,
         s.duration_seconds,
         s.is_5v5,
-        s.home_skaters                                      as own_skaters,
-        s.away_skaters                                      as opp_skaters,
-        s.home_goalie_in_net = 1 and s.away_goalie_in_net = 1 as both_goalies_in
+        {{ team_situation('s.home_skaters', 's.away_skaters', 's.home_goalie_in_net', 's.away_goalie_in_net') }}
+                                                            as situation
     from {{ ref('fct_situation_segments') }} s
     join games g on g.game_id = s.game_id
 
@@ -77,9 +90,7 @@ team_segments as (
         g.away_team_id,
         s.duration_seconds,
         s.is_5v5,
-        s.away_skaters,
-        s.home_skaters,
-        s.home_goalie_in_net = 1 and s.away_goalie_in_net = 1
+        {{ team_situation('s.away_skaters', 's.home_skaters', 's.away_goalie_in_net', 's.home_goalie_in_net') }}
     from {{ ref('fct_situation_segments') }} s
     join games g on g.game_id = s.game_id
 ),
@@ -89,8 +100,8 @@ situation_time as (
         game_id,
         team_id,
         coalesce(sum(duration_seconds) filter (where is_5v5), 0)                                    as toi_5v5_seconds,
-        coalesce(sum(duration_seconds) filter (where both_goalies_in and own_skaters > opp_skaters), 0) as pp_toi_seconds,
-        coalesce(sum(duration_seconds) filter (where both_goalies_in and own_skaters < opp_skaters), 0) as pk_toi_seconds
+        coalesce(sum(duration_seconds) filter (where situation = 'pp'), 0)  as pp_toi_seconds,
+        coalesce(sum(duration_seconds) filter (where situation = 'pk'), 0)  as pk_toi_seconds
     from team_segments
     group by 1, 2
 ),
@@ -156,6 +167,7 @@ select
     coalesce(st.pp_toi_seconds, 0)          as pp_toi_seconds,
     coalesce(st.pk_toi_seconds, 0)          as pk_toi_seconds,
     coalesce(px.pp_xgf, 0)                  as pp_xgf,
+    coalesce(px.pk_xga, 0)                  as pk_xga,
     coalesce(o.pp_opportunities, 0)         as pp_opportunities,
     coalesce(oo.pp_opportunities, 0)        as times_shorthanded
 from team_games tg
@@ -163,7 +175,7 @@ left join counts_5v5 c
     on c.game_id = tg.game_id and c.team_id = tg.team_id
 left join situation_time st
     on st.game_id = tg.game_id and st.team_id = tg.team_id
-left join pp_xg px
+left join special_xg_by_team px
     on px.game_id = tg.game_id and px.team_id = tg.team_id
 left join opportunities o
     on o.game_id = tg.game_id and o.team_id = tg.team_id

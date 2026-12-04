@@ -17,7 +17,7 @@ with team_games as (
         s.cf_5v5, s.ca_5v5, s.ff_5v5, s.fa_5v5, s.sf_5v5, s.sa_5v5,
         s.gf_5v5, s.ga_5v5, s.xgf_5v5, s.xga_5v5,
         s.toi_5v5_seconds, s.pp_toi_seconds, s.pk_toi_seconds,
-        s.pp_xgf, s.pp_opportunities, s.times_shorthanded
+        s.pp_xgf, s.pk_xga, s.pp_opportunities, s.times_shorthanded
     from {{ ref('fct_team_game_stats') }} t
     join {{ ref('fct_team_game_stats') }} opp
         on opp.game_id = t.game_id and opp.team_id = t.opponent_team_id
@@ -47,6 +47,7 @@ season as (
         sum(pp_toi_seconds)                         as pp_toi_seconds,
         sum(pk_toi_seconds)                         as pk_toi_seconds,
         sum(pp_xgf)                                 as pp_xgf,
+        sum(pk_xga)                                 as pk_xga,
         sum(cf_5v5)                                 as cf_5v5,
         sum(ca_5v5)                                 as ca_5v5,
         sum(ff_5v5)                                 as ff_5v5,
@@ -87,6 +88,8 @@ select
     s.sh_goals,
     s.pp_toi_seconds,
     s.pk_toi_seconds,
+    s.pp_xgf::float                                                     as pp_xgf,
+    s.pk_xga::float                                                     as pk_xga,
 
     -- 5v5 counts
     s.cf_5v5,
@@ -104,6 +107,9 @@ select
     (s.pp_goals::float / nullif(s.pp_opportunities, 0))                 as pp_pct,
     (1 - s.pp_goals_against::float / nullif(s.times_shorthanded, 0))    as pk_pct,
     (3600.0 * s.pp_xgf / nullif(s.pp_toi_seconds, 0))::float            as pp_xgf_per60,
+    (3600.0 * s.pk_xga / nullif(s.pk_toi_seconds, 0))::float            as pk_xga_per60,
+    (3600.0 * s.pp_goals / nullif(s.pp_toi_seconds, 0))::float          as pp_goals_per60,
+    (3600.0 * s.pp_goals_against / nullif(s.pk_toi_seconds, 0))::float  as pk_goals_against_per60,
     (s.cf_5v5::float / nullif(s.cf_5v5 + s.ca_5v5, 0))                  as cf_pct_5v5,
     (s.ff_5v5::float / nullif(s.ff_5v5 + s.fa_5v5, 0))                  as ff_pct_5v5,
     (s.xgf_5v5 / nullif(s.xgf_5v5 + s.xga_5v5, 0))::float               as xgf_pct_5v5,
