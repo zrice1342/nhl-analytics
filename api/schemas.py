@@ -180,6 +180,7 @@ class TeamSeason(BaseModel):
     xgf_per60_5v5: float | None
     xga_per60_5v5: float | None
     pdo_5v5: float | None
+    gsax: float
 
 
 class UnitPlayer(BaseModel):
@@ -277,3 +278,46 @@ class TeamGame(BaseModel):
     ca_5v5: int
     xgf_5v5: float
     xga_5v5: float
+
+
+class GoalieSeason(BaseModel):
+    player_id: int
+    player_name: str
+    teams: str
+    season: int
+    game_type: int
+    gp: int
+    starts: int
+    wins: int
+    losses: int
+    ot_losses: int
+    toi_seconds: int
+    shots_against: int
+    saves: int
+    goals_against: int
+    xga: float
+    save_pct: float | None
+    gaa: float | None
+    gsax: float
+    gsax_per60: float | None
+    xga_per60: float | None
+    save_pct_5v5: float | None
+    gsax_5v5: float
+    save_pct_pk: float | None
+    gsax_pk: float
+
+
+class GoalieGame(BaseModel):
+    game_id: int
+    game_date: date
+    opponent_team_id: int
+    opponent_abbrev: str
+    is_home: bool
+    is_starter: bool
+    decision: str | None
+    toi_seconds: int
+    shots_against: int
+    saves: int
+    goals_against: int
+    xga: float
+    gsax: float

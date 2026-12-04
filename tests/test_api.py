@@ -271,3 +271,40 @@ def test_player_situations_add_up(client):
     season = next(s for s in client.get("/players/8478402/seasons").json() if s["game_type"] == 2)
     assert rows["all"]["points"] == season["points"]
     assert client.get("/players/1/situations").status_code == 404
+
+
+HELLEBUYCK = 8476945
+
+
+def test_goalie_leaderboard_is_consistent(client):
+    goalies = client.get(
+        "/leaderboards/goalies", params={"season": 20242025, "game_type": 2}
+    ).json()
+    assert len(goalies) > 60
+    # a goal the NHL doesn't count as a shot (e.g. an own goal) makes saves + GA exceed shots
+    assert all(0 <= g["saves"] + g["goals_against"] - g["shots_against"] <= 2 for g in goalies)
+    assert all(abs(g["gsax"] - (g["xga"] - g["goals_against"])) < 1e-6 for g in goalies)
+    # xG is calibrated, so the league's goalies as a whole are close to zero GSAx
+    assert abs(sum(g["gsax"] for g in goalies)) < 0.01 * sum(g["goals_against"] for g in goalies)
+
+
+def test_goalie_games_match_season(client):
+    params = {"season": 20242025, "game_type": 2}
+    season = next(
+        s for s in client.get(f"/players/{HELLEBUYCK}/goalie-seasons").json() if s["game_type"] == 2
+    )
+    games = client.get(f"/players/{HELLEBUYCK}/goalie-games", params=params).json()
+    assert len(games) == season["gp"]
+    assert sum(g["goals_against"] for g in games) == season["goals_against"]
+    assert abs(sum(g["gsax"] for g in games) - season["gsax"]) < 1e-6
+    assert client.get("/players/1/goalie-games").status_code == 404
+
+
+def test_team_gsax_is_sum_of_its_goalies(client):
+    params = {"season": 20242025, "game_type": 2}
+    team = next(
+        t for t in client.get("/leaderboards/teams", params=params).json() if t["abbrev"] == "WPG"
+    )
+    goalies = client.get("/leaderboards/goalies", params=params).json()
+    wpg = sum(g["gsax"] for g in goalies if g["teams"] == "WPG")
+    assert abs(team["gsax"] - wpg) < 1e-6

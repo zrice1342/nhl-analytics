@@ -29,3 +29,6 @@ export const shareValue = (forValue: number | null, againstValue: number | null)
 
 /** shareValue as a display percentage */
 export const share = (forValue: number | null, againstValue: number | null) => pct(shareValue(forValue, againstValue))
+
+/** 0.9123 -> ".912", the way save percentage is always written */
+export const svPct = (v: number | null) => (v === null ? DASH : v.toFixed(3).replace(/^0/, ''))

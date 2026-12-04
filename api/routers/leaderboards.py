@@ -4,7 +4,14 @@ from fastapi import APIRouter, Query
 from psycopg import sql
 
 from api.db import pool
-from api.schemas import GameType, SkaterLeaderboardPage, SkaterSeason, SkaterSort, TeamSeason
+from api.schemas import (
+    GameType,
+    GoalieSeason,
+    SkaterLeaderboardPage,
+    SkaterSeason,
+    SkaterSort,
+    TeamSeason,
+)
 
 router = APIRouter(prefix="/leaderboards", tags=["leaderboards"])
 
@@ -65,6 +72,20 @@ def team_leaderboard(season: int = 20242025, game_type: GameType = 2) -> list[Te
         where season = %s and game_type = %s
         order by points desc, point_pct desc, goal_diff desc, team_id
     """).format(columns=sql.SQL(", ").join(map(sql.Identifier, TeamSeason.model_fields)))
+
+    with pool.connection() as conn:
+        return conn.execute(query, (season, game_type)).fetchall()
+
+
+@router.get("/goalies")
+def goalie_leaderboard(season: int = 20242025, game_type: GameType = 2) -> list[GoalieSeason]:
+    """Every goalie who played: ~100 rows, so no paging; the client sorts and filters by GP."""
+    query = sql.SQL("""
+        select {columns}
+        from analytics_marts.agg_goalie_season
+        where season = %s and game_type = %s
+        order by gsax desc, player_id
+    """).format(columns=sql.SQL(", ").join(map(sql.Identifier, GoalieSeason.model_fields)))
 
     with pool.connection() as conn:
         return conn.execute(query, (season, game_type)).fetchall()

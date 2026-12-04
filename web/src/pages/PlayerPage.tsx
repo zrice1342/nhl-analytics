@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { ApiError, getJson } from '../api/client'
 import type { Player } from '../api/types'
 import GameTypeToggle from '../components/GameTypeToggle'
+import GoalieGameLog from '../components/GoalieGameLog'
+import GoalieSeasonCard from '../components/GoalieSeasonCard'
 import PlayerGameLog from '../components/PlayerGameLog'
 import PlayerLinemates from '../components/PlayerLinemates'
 import PlayerSeasonCard from '../components/PlayerSeasonCard'
@@ -19,6 +21,9 @@ const TABS = [
   { id: 'games', label: 'Games' },
 ] as const
 const TAB_IDS = TABS.map((t) => t.id)
+type TabId = (typeof TAB_IDS)[number]
+// goalies have no linemates or on-ice shot stats
+const GOALIE_TABS: readonly { id: TabId; label: string }[] = TABS.filter((t) => t.id !== 'linemates')
 
 export default function PlayerPage() {
   const { playerId } = useParams()
@@ -38,14 +43,19 @@ export default function PlayerPage() {
   if (error) return <p className="text-red-600">Failed to load player: {error.message}</p>
   if (isPending) return <p className="text-slate-500">Loading…</p>
 
+  const goalie = player.is_goalie
+  const tabs = goalie ? GOALIE_TABS : TABS
+  // ?tab=linemates on a goalie's page falls back to the overview
+  const shownTab = tabs.some((t) => t.id === tab) ? tab : 'overview'
+
   return (
     <div className="space-y-6">
       <div>
         <Link
-          to={{ pathname: '/', search: gameTypeSearch(gameType) }}
+          to={{ pathname: goalie ? '/goalies' : '/', search: gameTypeSearch(gameType) }}
           className="text-sm text-slate-500 hover:text-slate-900"
         >
-          ← Skaters
+          ← {goalie ? 'Goalies' : 'Skaters'}
         </Link>
         <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -73,8 +83,10 @@ export default function PlayerPage() {
         </header>
       </div>
 
-      <Tabs tabs={TABS} value={tab} onChange={setTab}>
-        {tab === 'overview' && (
+      <Tabs tabs={tabs} value={shownTab} onChange={setTab}>
+        {goalie && shownTab === 'overview' && <GoalieSeasonCard playerId={id} gameType={gameType} />}
+        {goalie && shownTab === 'games' && <GoalieGameLog playerId={id} gameType={gameType} />}
+        {!goalie && tab === 'overview' && (
           <>
             <PlayerSeasonCard playerId={id} gameType={gameType} />
             <PlayerSituations playerId={id} gameType={gameType} />
@@ -84,8 +96,8 @@ export default function PlayerPage() {
             </div>
           </>
         )}
-        {tab === 'linemates' && <PlayerLinemates playerId={id} gameType={gameType} />}
-        {tab === 'games' && <PlayerGameLog playerId={id} gameType={gameType} />}
+        {!goalie && tab === 'linemates' && <PlayerLinemates playerId={id} gameType={gameType} />}
+        {!goalie && tab === 'games' && <PlayerGameLog playerId={id} gameType={gameType} />}
       </Tabs>
     </div>
   )

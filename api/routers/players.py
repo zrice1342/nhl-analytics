@@ -4,6 +4,8 @@ from psycopg import sql
 from api.db import pool
 from api.schemas import (
     GameType,
+    GoalieGame,
+    GoalieSeason,
     Player,
     PlayerGame,
     PlayerSeason,
@@ -196,3 +198,68 @@ def list_player_situations(
             raise HTTPException(status_code=404, detail="Player not found")
 
         return conn.execute(query, (player_id, season, game_type)).fetchall()
+
+
+def _require_player(conn, player_id: int) -> None:
+    exists = conn.execute(
+        "select 1 from analytics_marts.dim_players where player_id = %s", (player_id,)
+    ).fetchone()
+    if exists is None:
+        raise HTTPException(status_code=404, detail="Player not found")
+
+
+@router.get("/{player_id}/goalie-seasons")
+def list_goalie_seasons(player_id: int) -> list[GoalieSeason]:
+    """Goaltending season totals; empty for skaters."""
+    query = sql.SQL("""
+        select {columns}
+        from analytics_marts.agg_goalie_season
+        where player_id = %s
+        order by season, game_type
+    """).format(columns=sql.SQL(", ").join(map(sql.Identifier, GoalieSeason.model_fields)))
+
+    with pool.connection() as conn:
+        _require_player(conn, player_id)
+        return conn.execute(query, (player_id,)).fetchall()
+
+
+@router.get("/{player_id}/goalie-games")
+def list_goalie_games(
+    player_id: int, season: int = 20242025, game_type: GameType = 2
+) -> list[GoalieGame]:
+    """One row per game he played in net, oldest first."""
+    with pool.connection() as conn:
+        _require_player(conn, player_id)
+        return conn.execute(
+            """
+            with xg as (
+                select game_id, player_id, sum(xga) as xga, sum(goals_against) as goals_against
+                from analytics_marts.fct_goalie_game_xg
+                where player_id = %(player_id)s
+                group by 1, 2
+            )
+            select
+                g.game_id,
+                g.game_date,
+                g.opponent_team_id,
+                opp.abbrev                                          as opponent_abbrev,
+                g.is_home,
+                g.is_starter,
+                g.decision,
+                g.toi_seconds,
+                g.shots_against,
+                g.saves,
+                g.goals_against,
+                coalesce(x.xga, 0)                                  as xga,
+                coalesce(x.xga, 0) - coalesce(x.goals_against, 0)   as gsax
+            from analytics_marts.fct_goalie_game_stats g
+            join analytics_marts.dim_teams opp on opp.team_id = g.opponent_team_id
+            left join xg x on x.game_id = g.game_id and x.player_id = g.player_id
+            where g.player_id = %(player_id)s
+              and g.season = %(season)s
+              and g.game_type = %(game_type)s
+              and g.played
+            order by g.game_date, g.game_id
+            """,
+            {"player_id": player_id, "season": season, "game_type": game_type},
+        ).fetchall()

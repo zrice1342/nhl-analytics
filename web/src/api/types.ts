@@ -135,6 +135,7 @@ export interface TeamSeason {
   xgf_per60_5v5: number | null
   xga_per60_5v5: number | null
   pdo_5v5: number | null
+  gsax: number
 }
 
 export interface UnitPlayer {
@@ -229,4 +230,48 @@ export interface TeamGame {
   ca_5v5: number
   xgf_5v5: number
   xga_5v5: number
+}
+
+export interface GoalieSeason {
+  player_id: number
+  player_name: string
+  teams: string
+  season: number
+  game_type: GameType
+  gp: number
+  starts: number
+  wins: number
+  losses: number
+  ot_losses: number
+  toi_seconds: number
+  shots_against: number
+  saves: number
+  goals_against: number
+  xga: number
+  save_pct: number | null
+  gaa: number | null
+  gsax: number
+  gsax_per60: number | null
+  xga_per60: number | null
+  save_pct_5v5: number | null
+  gsax_5v5: number
+  save_pct_pk: number | null
+  gsax_pk: number
+}
+
+export interface GoalieGame {
+  game_id: number
+  game_date: string
+  opponent_team_id: number
+  opponent_abbrev: string
+  is_home: boolean
+  is_starter: boolean
+  /** W, L, O (overtime/shootout loss), or null when he got no decision */
+  decision: string | null
+  toi_seconds: number
+  shots_against: number
+  saves: number
+  goals_against: number
+  xga: number
+  gsax: number
 }

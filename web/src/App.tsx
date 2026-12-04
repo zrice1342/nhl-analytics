@@ -1,4 +1,5 @@
 import { Link, NavLink, Route, Routes } from 'react-router'
+import GoaliesPage from './pages/GoaliesPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import PlayerPage from './pages/PlayerPage'
 import TeamPage from './pages/TeamPage'
@@ -23,6 +24,14 @@ export default function App() {
             Skaters
           </NavLink>
           <NavLink
+            to="/goalies"
+            className={({ isActive }) =>
+              `text-sm ${isActive ? 'text-white' : 'text-slate-400 hover:text-white'}`
+            }
+          >
+            Goalies
+          </NavLink>
+          <NavLink
             to="/teams"
             className={({ isActive }) =>
               `text-sm ${isActive ? 'text-white' : 'text-slate-400 hover:text-white'}`
@@ -36,6 +45,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LeaderboardPage />} />
           <Route path="/players/:playerId" element={<PlayerPage />} />
+          <Route path="/goalies" element={<GoaliesPage />} />
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/teams/:teamId" element={<TeamPage />} />
           <Route path="*" element={<p className="text-slate-500">Page not found.</p>} />

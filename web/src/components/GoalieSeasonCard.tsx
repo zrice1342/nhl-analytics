@@ -1,0 +1,59 @@
+import { useQuery } from '@tanstack/react-query'
+import { getJson } from '../api/client'
+import type { GameType, GoalieSeason } from '../api/types'
+import { SEASON, SEASON_LABEL, dec, signed, svPct, toi } from '../format'
+import { GLOSSARY } from '../glossary'
+import Card from './Card'
+import StatGrid, { type Stat } from './StatGrid'
+
+const RESULTS: Stat<GoalieSeason>[] = [
+  { label: 'GP', render: (g) => g.gp },
+  { label: 'Starts', description: GLOSSARY.starts, render: (g) => g.starts },
+  { label: 'Record', description: GLOSSARY.goalieRecord, render: (g) => `${g.wins}-${g.losses}-${g.ot_losses}` },
+  { label: 'SV%', description: GLOSSARY.savePct, render: (g) => svPct(g.save_pct) },
+  { label: 'GAA', description: GLOSSARY.gaa, render: (g) => dec(g.gaa) },
+  { label: 'TOI / GP', description: GLOSSARY.toiPerGame, render: (g) => toi(g.toi_seconds / g.gp) },
+]
+
+const QUALITY: Stat<GoalieSeason>[] = [
+  { label: 'GSAx', description: GLOSSARY.gsax, render: (g) => signed(g.gsax) },
+  { label: 'GSAx/60', description: GLOSSARY.gsaxPer60, render: (g) => signed(g.gsax_per60, 2) },
+  { label: 'xGA/60', description: GLOSSARY.xgaPer60Goalie, render: (g) => dec(g.xga_per60) },
+  { label: '5v5 SV%', description: GLOSSARY.savePct5v5, render: (g) => svPct(g.save_pct_5v5) },
+  { label: '5v5 GSAx', description: GLOSSARY.gsax5v5, render: (g) => signed(g.gsax_5v5) },
+  { label: 'PK GSAx', description: GLOSSARY.gsaxPk, render: (g) => signed(g.gsax_pk) },
+]
+
+export default function GoalieSeasonCard({ playerId, gameType }: { playerId: number; gameType: GameType }) {
+  // one request for every season/game type; the toggle just picks a row
+  const { data, error, isPending } = useQuery({
+    queryKey: ['player', playerId, 'goalie-seasons'],
+    queryFn: ({ signal }) => getJson<GoalieSeason[]>(`/players/${playerId}/goalie-seasons`, {}, signal),
+  })
+
+  const title = `${SEASON_LABEL} ${gameType === 3 ? 'playoffs' : 'regular season'}`
+
+  if (error) return <p className="text-red-600">Failed to load season totals: {error.message}</p>
+  if (isPending) return <Card title={title}><p className="text-sm text-slate-500">Loading…</p></Card>
+
+  const row = data.find((s) => s.season === SEASON && s.game_type === gameType)
+  if (!row) {
+    return (
+      <Card title={title}>
+        <p className="text-sm text-slate-500">{gameType === 3 ? 'No playoff games.' : 'No regular-season games.'}</p>
+      </Card>
+    )
+  }
+
+  return (
+    <Card
+      title={title}
+      subtitle={`${row.teams} · ${row.saves} saves on ${row.shots_against} shots · ${dec(row.xga, 1)} expected goals against`}
+    >
+      <div className="space-y-4">
+        <StatGrid title="Results" stats={RESULTS} row={row} />
+        <StatGrid title="Shot quality (goals saved above expected)" stats={QUALITY} row={row} />
+      </div>
+    </Card>
+  )
+}

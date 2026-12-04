@@ -1,5 +1,5 @@
 import type { TeamSeason } from '../api/types'
-import { dec, pct, signed, toi } from '../format'
+import { dec, pct, signed } from '../format'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import StatGrid, { type Stat } from './StatGrid'
@@ -27,7 +27,7 @@ const PLAY: Stat<TeamSeason>[] = [
     description: GLOSSARY.pdo,
     render: (t) => (t.pdo_5v5 === null ? '–' : (t.pdo_5v5 * 100).toFixed(1)),
   },
-  { label: '5v5 TOI / GP', description: GLOSSARY.teamToi5v5, render: (t) => toi(t.toi_5v5_seconds / t.gp) },
+  { label: 'Goalie GSAx', description: GLOSSARY.teamGsax, render: (t) => signed(t.gsax) },
 ]
 
 export default function TeamSeasonCard({ season, title }: { season: TeamSeason | undefined; title: string }) {

@@ -25,6 +25,14 @@ with team_games as (
         on s.game_id = t.game_id and s.team_id = t.team_id
 ),
 
+goaltending as (
+    -- team GSAx: all its goalies together (empty-net goals have no goalie and don't count)
+    select x.team_id, gm.season, gm.game_type, sum(x.xga) - sum(x.goals_against) as gsax
+    from {{ ref('fct_goalie_game_xg') }} x
+    join {{ ref('stg_games') }} gm on gm.game_id = x.game_id
+    group by 1, 2, 3
+),
+
 season as (
     select
         team_id,
@@ -116,8 +124,11 @@ select
     (s.gf_5v5::float / nullif(s.gf_5v5 + s.ga_5v5, 0))                  as gf_pct_5v5,
     (3600.0 * s.xgf_5v5 / nullif(s.toi_5v5_seconds, 0))::float          as xgf_per60_5v5,
     (3600.0 * s.xga_5v5 / nullif(s.toi_5v5_seconds, 0))::float          as xga_per60_5v5,
+    coalesce(gk.gsax, 0)::float                                         as gsax,
     -- PDO: 5v5 shooting % + save %; ~1.000 on average, far from it usually means luck
     (s.gf_5v5::float / nullif(s.sf_5v5, 0)
         + 1 - s.ga_5v5::float / nullif(s.sa_5v5, 0))                   as pdo_5v5
 from season s
 join {{ ref('dim_teams') }} t on t.team_id = s.team_id
+left join goaltending gk
+    on gk.team_id = s.team_id and gk.season = s.season and gk.game_type = s.game_type

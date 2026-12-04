@@ -69,6 +69,7 @@ const COLUMNS: Column[] = [
     description: GLOSSARY.pdo,
     render: (t) => (t.pdo_5v5 === null ? '–' : (t.pdo_5v5 * 100).toFixed(1)),
   },
+  { label: 'GSAx', sort: 'gsax', description: GLOSSARY.teamGsax, render: (t) => signed(t.gsax) },
 ]
 
 export default function TeamStandings() {

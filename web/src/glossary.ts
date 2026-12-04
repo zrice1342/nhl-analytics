@@ -87,4 +87,23 @@ export const GLOSSARY = {
     'This unit’s chance creation (xGF/60) compared with the league-average power play. Units with few minutes swing a lot.',
   vsLeaguePk:
     'Chances this unit allows (xGA/60) compared with the league-average penalty kill. Units with few minutes swing a lot.',
+
+  // ---- goalies ----
+  starts: 'Games he started in net. GP also counts relief appearances.',
+  goalieRecord: 'Wins – losses – overtime/shootout losses credited to him.',
+  savePct: 'Share of shots on goal he stopped. League average is about .900.',
+  gaa: 'Goals allowed per 60 minutes he played. Depends a lot on the defence in front of him.',
+  xgaFaced: `${XG} This is the total for the shots he faced: how many goals an average goalie would have allowed.`,
+  gsax:
+    'Goals saved above expected: goals an average goalie would allow on the same shots, minus what he allowed. Above 0 is better than average. The best single goalie stat.',
+  gsaxPer60: 'GSAx per 60 minutes played. Compares starters and backups fairly.',
+  xgaPer60Goalie: 'How dangerous the shots he faced were, per 60 minutes. Higher means a tougher workload.',
+  savePct5v5: 'Save % at full strength (5-on-5), where most shots come from.',
+  gsax5v5: 'GSAx at full strength (5-on-5).',
+  savePctPk: 'Save % while his team was short-handed. Lower than 5-on-5 for everyone: power-play shots are better.',
+  gsaxPk: 'GSAx while his team was short-handed.',
+  teamGsax:
+    'Goals saved above expected by the team’s goalies. Above 0 means the goaltending saved more than an average goalie would have on the same shots.',
+  gameGsax: 'Expected goals on the shots he faced minus goals he allowed in this game. One game is a small sample.',
+  decision: 'W win, L loss, OTL overtime/shootout loss. Blank: he got no decision.',
 } as const
