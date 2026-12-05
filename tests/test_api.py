@@ -280,10 +280,15 @@ def test_team_roster_reconciles_with_team_totals(client):
 
 def test_traded_player_is_split_between_his_teams(client):
     coyle = 8475745  # Boston, then Colorado at the 2025 deadline
-    season = next(s for s in client.get(f"/players/{coyle}/seasons").json() if s["game_type"] == 2)
+    params = {"season": 20242025, "game_type": 2}
+    season = next(
+        s
+        for s in client.get(f"/players/{coyle}/seasons").json()
+        if (s["season"], s["game_type"]) == (20242025, 2)
+    )
     parts = []
     for team_id in (6, 21):  # BOS, COL
-        roster = client.get(f"/teams/{team_id}/players").json()
+        roster = client.get(f"/teams/{team_id}/players", params=params).json()
         parts.append(next(s for s in roster["forwards"] if s["player_id"] == coyle))
     assert all(p["gp"] < season["gp"] for p in parts)
     for stat in ("gp", "goals", "points", "toi_seconds"):
@@ -457,14 +462,18 @@ def test_teams_have_full_names(client):
     teams = {t["abbrev"]: t for t in client.get("/teams").json()}
     assert len(teams) == 32
     assert teams["TOR"]["full_name"] == "Toronto Maple Leafs"
-    assert teams["UTA"]["full_name"] == "Utah Hockey Club"  # not "Utah Utah Hockey Club"
+    # one row per franchise under its latest name (the 2024-25 Utah Hockey Club is folded in)
+    assert teams["UTA"]["full_name"] == "Utah Mammoth"
 
 
 def test_seasons_and_default_season(client):
     seasons = client.get("/seasons").json()
     assert seasons, "no seasons"
     assert [s["season"] for s in seasons] == sorted((s["season"] for s in seasons), reverse=True)
-    assert {"season": 20242025, "has_playoffs": True} in seasons
+    by_season = {s["season"]: s for s in seasons}
+    full = by_season[20242025]
+    assert full["has_playoffs"] and full["regular_games"] == 82
+    assert 16 <= full["playoff_games"] <= 28  # the two finalists played 4 rounds
     # no season = the latest one
     latest = seasons[0]["season"]
     default = client.get("/leaderboards/teams").json()

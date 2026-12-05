@@ -10,6 +10,9 @@ from pydantic import BaseModel
 class SeasonInfo(BaseModel):
     season: int
     has_playoffs: bool
+    # the most games any team has played: 82 once a regular season is done
+    regular_games: int
+    playoff_games: int
 
 
 class Team(BaseModel):

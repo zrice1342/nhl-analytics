@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
-import type { SkaterLeaderboardPage, SkaterSeason, SkaterSort, SortOrder } from '../api/types'
+import type { GameType, SkaterLeaderboardPage, SkaterSeason, SkaterSort, SortOrder } from '../api/types'
 import { dec, pct, signed, signedPct, toi } from '../format'
 import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import { useTab } from '../hooks/useTab'
 import { GLOSSARY } from '../glossary'
+import { scaledFloor, seasonProgress } from '../seasons'
 import Card from './Card'
 import ScopeControls from './ScopeControls'
 import SortableTh from './SortableTh'
@@ -81,27 +82,35 @@ const VALUE: Column[] = [
 
 type View = 'value' | 'scoring' | 'playmaking' | 'defence'
 
-const VIEWS: Record<View, { label: string; columns: Column[]; sort: SkaterSort; order: SortOrder; minToi: string }> = {
+const VIEWS: Record<View, { label: string; columns: Column[]; sort: SkaterSort; order: SortOrder; hasFloor: boolean }> = {
   // a season total, so no TOI floor: low-minute players sit near 0, not at the extremes
-  scoring: { label: 'Scoring', columns: SCORING, sort: 'points', order: 'desc', minToi: '' },
+  scoring: { label: 'Scoring', columns: SCORING, sort: 'points', order: 'desc', hasFloor: false },
   // per-60 rates are noise for players with a handful of games, so these views start with a TOI floor
-  playmaking: { label: 'Playmaking', columns: PLAYMAKING, sort: 'primary_assists_per60_5v5', order: 'desc', minToi: '500' },
-  defence: { label: 'Defence', columns: DEFENCE, sort: 'xga_per60_rel_5v5', order: 'asc', minToi: '500' },
-  value: { label: 'Value', columns: VALUE, sort: 'impact_total', order: 'desc', minToi: '' },
+  playmaking: { label: 'Playmaking', columns: PLAYMAKING, sort: 'primary_assists_per60_5v5', order: 'desc', hasFloor: true },
+  defence: { label: 'Defence', columns: DEFENCE, sort: 'xga_per60_rel_5v5', order: 'asc', hasFloor: true },
+  value: { label: 'Value', columns: VALUE, sort: 'impact_total', order: 'desc', hasFloor: false },
 }
+// 5v5 minutes for a full season; a season in progress scales it down (seasonProgress)
+const FULL_SEASON_MIN_TOI: Record<GameType, number> = { 2: 500, 3: 60 }
 const VIEW_IDS = Object.keys(VIEWS) as View[]
 
 export default function SkaterLeaderboard() {
-  const { scope } = useScope()
+  const { scope, seasons } = useScope()
   const search = useScopeSearch()
   const [position, setPosition] = useState<Position>(undefined)
   const [view, setView] = useTab(VIEW_IDS, 'scoring')
   const columns = VIEWS[view].columns
   const [sort, setSort] = useState<SkaterSort>(VIEWS[view].sort)
   const [order, setOrder] = useState<SortOrder>(VIEWS[view].order)
-  // the input keeps the raw text so it can be emptied while typing; the query uses the parsed number
-  const [minToiInput, setMinToiInput] = useState(VIEWS[view].minToi)
-  const minToi = Math.max(0, Math.floor(Number(minToiInput) || 0))
+  // null = the view's default floor for this season, so it follows season / game type / view
+  // changes; once the user types, their number sticks. The input keeps the raw text so it
+  // can be emptied while typing; the query uses the parsed number.
+  const [minToiInput, setMinToiInput] = useState<string | null>(null)
+  const defaultMinToi = VIEWS[view].hasFloor
+    ? String(scaledFloor(FULL_SEASON_MIN_TOI[scope.gameType], seasonProgress(seasons, scope), 10))
+    : ''
+  const minToiText = minToiInput ?? defaultMinToi
+  const minToi = Math.max(0, Math.floor(Number(minToiText) || 0))
   const [offset, setOffset] = useState(0)
 
   const { data, error, isPending, isFetching } = useQuery({
@@ -130,8 +139,6 @@ export default function SkaterLeaderboard() {
     setView(next)
     setSort(VIEWS[next].sort)
     setOrder(VIEWS[next].order)
-    // keep a minimum the user typed; otherwise use the view's default floor
-    if (minToiInput === VIEWS[view].minToi) setMinToiInput(VIEWS[next].minToi)
     setOffset(0)
   }
 
@@ -176,7 +183,7 @@ export default function SkaterLeaderboard() {
           step={50}
           className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-slate-900 tabular-nums focus:outline-2 focus:outline-sky-500"
           placeholder="0"
-          value={minToiInput}
+          value={minToiText}
           onChange={(e) => {
             setMinToiInput(e.target.value)
             setOffset(0)

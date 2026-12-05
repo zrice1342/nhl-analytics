@@ -14,6 +14,7 @@ import {
 import { getJson } from '../api/client'
 import type { GoalieSeason } from '../api/types'
 import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
+import { defaultGoalieMinGp } from '../seasons'
 import Card from './Card'
 
 interface Point {
@@ -26,14 +27,13 @@ interface Point {
 }
 
 const axisTick = { fontSize: 12, fill: '#64748b' }
-const MIN_GP = { 2: 25, 3: 5 } as const
 
 /**
  * How hard each goalie's shots were (xGA/60) against how well he did with them (GSAx/60).
  * Separates "good" from "sheltered by his defence".
  */
 export default function GoalieWorkloadChart() {
-  const { scope } = useScope()
+  const { scope, seasons } = useScope()
   const search = useScopeSearch()
   const navigate = useNavigate()
   // same queryKey as the goalie leaderboard: one shared request
@@ -44,7 +44,7 @@ export default function GoalieWorkloadChart() {
   })
   if (!data) return null
 
-  const minGp = MIN_GP[scope.gameType]
+  const minGp = defaultGoalieMinGp(seasons, scope)
   const points: Point[] = data
     .filter((g) => g.gp >= minGp && g.xga_per60 !== null && g.gsax_per60 !== null)
     .map((g) => ({

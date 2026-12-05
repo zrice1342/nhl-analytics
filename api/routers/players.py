@@ -19,7 +19,7 @@ from api.schemas import (
     UnitSeason,
     Wowy,
 )
-from api.seasons import Season
+from api.seasons import Season, season_progress
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -344,6 +344,9 @@ GOALIE_PERCENTILE_STATS = [
 @router.get("/{player_id}/percentiles")
 def get_percentiles(player_id: int, season: Season, game_type: GameType = 2) -> Percentiles:
     """Where the player ranks among his position group this season (skaters or goalies)."""
+    # a season in progress gets proportionally smaller floors, or nobody qualifies
+    progress = season_progress(season, game_type)
+    floor_scale = (1 if game_type == 2 else PLAYOFF_FLOOR_SCALE) * progress
     with pool.connection() as conn:
         player = conn.execute(
             "select position, is_goalie from analytics_marts.dim_players where player_id = %s",
@@ -353,7 +356,7 @@ def get_percentiles(player_id: int, season: Season, game_type: GameType = 2) -> 
             raise HTTPException(status_code=404, detail="Player not found")
 
         if player["is_goalie"]:
-            min_gp = GOALIE_MIN_GP[game_type]
+            min_gp = max(1, round(GOALIE_MIN_GP[game_type] * progress))
             result = player_percentiles(
                 conn,
                 table="agg_goalie_season",
@@ -364,11 +367,12 @@ def get_percentiles(player_id: int, season: Season, game_type: GameType = 2) -> 
                 group_column=None,
                 eligible_column="gp",
                 eligible_min=min_gp,
-                floor_scale=1 if game_type == 2 else PLAYOFF_FLOOR_SCALE,
+                floor_scale=floor_scale,
             )
             group = f"goalies with {min_gp}+ games"
         else:
-            min_toi = SKATER_MIN_TOI_5V5[game_type]
+            # whole 10-minute steps, so the label reads "190+" rather than "187+"
+            min_toi = max(600, round(SKATER_MIN_TOI_5V5[game_type] * progress / 600) * 600)
             result = player_percentiles(
                 conn,
                 table="agg_skater_season",
@@ -379,7 +383,7 @@ def get_percentiles(player_id: int, season: Season, game_type: GameType = 2) -> 
                 group_column="is_forward",
                 eligible_column="toi_5v5_seconds",
                 eligible_min=min_toi,
-                floor_scale=1 if game_type == 2 else PLAYOFF_FLOOR_SCALE,
+                floor_scale=floor_scale,
             )
             position = "defencemen" if player["position"] == "D" else "forwards"
             group = f"{position} with {min_toi // 60}+ 5v5 minutes"

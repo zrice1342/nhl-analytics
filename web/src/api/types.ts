@@ -19,6 +19,9 @@ export interface Scope {
 export interface SeasonInfo {
   season: number
   has_playoffs: boolean
+  /** the most games any team has played: 82 once a regular season is done */
+  regular_games: number
+  playoff_games: number
 }
 
 export interface SkaterSeason {

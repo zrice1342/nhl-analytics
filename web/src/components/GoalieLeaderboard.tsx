@@ -6,6 +6,7 @@ import type { GameType, GoalieSeason } from '../api/types'
 import { dec, pct, signed, svPct } from '../format'
 import { GLOSSARY } from '../glossary'
 import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
+import { defaultGoalieMinGp } from '../seasons'
 import { useSort } from '../hooks/useSort'
 import { sortRows } from '../sort'
 import Card from './Card'
@@ -46,15 +47,17 @@ const COLUMNS: Column[] = [
 
 // a full season is 82 games and a playoff run at most 28, so the useful cut-offs differ
 const MIN_GP_OPTIONS: Record<GameType, number[]> = { 2: [1, 10, 25, 40], 3: [1, 5, 10] }
-const DEFAULT_MIN_GP: Record<GameType, number> = { 2: 25, 3: 5 }
 
 export default function GoalieLeaderboard() {
-  const { scope } = useScope()
+  const { scope, seasons } = useScope()
   const search = useScopeSearch()
   const sort = useSort<SortKey>('gsax')
   // null = the default for the current game type, so switching type picks a sensible cut-off
   const [minGpChoice, setMinGpChoice] = useState<number | null>(null)
-  const minGp = minGpChoice ?? DEFAULT_MIN_GP[scope.gameType]
+  // a season in progress gets a proportionally lower default (and it joins the choices)
+  const defaultMinGp = defaultGoalieMinGp(seasons, scope)
+  const minGp = minGpChoice ?? defaultMinGp
+  const minGpOptions = [...new Set([...MIN_GP_OPTIONS[scope.gameType], defaultMinGp])].sort((a, b) => a - b)
 
   const { data, error, isPending } = useQuery({
     queryKey: ['leaderboard', 'goalies', scope.season, scope.gameType],
@@ -78,7 +81,7 @@ export default function GoalieLeaderboard() {
             onChange={(e) => setMinGpChoice(Number(e.target.value))}
             className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
           >
-            {MIN_GP_OPTIONS[scope.gameType].map((n) => (
+            {minGpOptions.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
