@@ -206,7 +206,9 @@ export default function SkaterLeaderboard() {
 
       {data && (
         <>
-          <div className="overflow-x-auto">
+          {/* the loading fade sits on this div, not the <tbody>: iOS Safari doesn't repaint a
+              table section's opacity change under sticky cells, leaving the stats blank */}
+          <div className={`overflow-x-auto transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
@@ -226,7 +228,7 @@ export default function SkaterLeaderboard() {
                   ))}
                 </tr>
               </thead>
-              <tbody className={isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+              <tbody>
                 {data.rows.map((row, i) => (
                   <tr key={row.player_id} className="group border-b border-slate-100 last:border-0">
                     <td className="py-2 pl-4 pr-3 tabular-nums text-slate-400 group-hover:bg-slate-50">
