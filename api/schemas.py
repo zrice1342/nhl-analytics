@@ -30,6 +30,8 @@ class Player(BaseModel):
     position: str
     is_goalie: bool
     sweater_number: int | None
+    # NHL.com photo for his latest season and team
+    headshot_url: str | None
     current_team_id: int
     current_team_abbrev: str
     first_game_date: date
@@ -496,6 +498,7 @@ class PlayerSearchResult(BaseModel):
     is_goalie: bool
     team_id: int
     team_abbrev: str
+    headshot_url: str | None
 
 
 class Wowy(BaseModel):

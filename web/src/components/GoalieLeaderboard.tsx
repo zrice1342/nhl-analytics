@@ -126,7 +126,7 @@ export default function GoalieLeaderboard() {
                     >
                       {g.player_name}
                     </Link>
-                    <TeamLinks teams={g.teams} className="ml-1.5 text-xs text-slate-400" />
+                    <TeamLinks teams={g.teams} logos={false} className="ml-1.5 text-xs text-slate-400" />
                   </td>
                   {COLUMNS.map((c) => (
                     <td

@@ -9,6 +9,7 @@ import { resultRank, sortRows, type SortValue } from '../sort'
 import Card from './Card'
 import SortableTh from './SortableTh'
 import { scopeParams } from '../hooks/useScope'
+import TeamLogo from './TeamLogo'
 
 interface Column {
   key: string
@@ -38,7 +39,8 @@ const COLUMNS: Column[] = [
     value: (g) => g.opponent_abbrev,
     render: (g) => (
       <>
-        <span className="text-slate-400">{g.is_home ? 'vs' : '@'}</span> {g.opponent_abbrev}
+        <span className="text-slate-400">{g.is_home ? 'vs' : '@'}</span>{' '}
+        <TeamLogo abbrev={g.opponent_abbrev} className="mx-0.5 h-5 w-5 align-middle" /> {g.opponent_abbrev}
       </>
     ),
   },

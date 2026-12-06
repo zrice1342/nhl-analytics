@@ -1,7 +1,18 @@
 @import "tailwindcss";
 
+/* headings: a condensed sports face (loaded in index.html); everything else stays system */
+@theme {
+  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+}
+
 @layer base {
+  /* PageHero spans the full window from inside the centred <main>; clip (unlike hidden)
+     hides the few pixels it reaches under the scrollbar without breaking sticky columns */
+  html,
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    overflow-x: clip;
+  }
+  body {
+    @apply bg-slate-100 text-slate-900 antialiased;
   }
 }

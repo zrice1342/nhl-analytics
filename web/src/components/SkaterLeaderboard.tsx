@@ -86,10 +86,10 @@ const STREAKS: Column[] = [
   { label: 'Streakiness', sort: 'point_streakiness', description: GLOSSARY.pointStreakiness, render: (r) => signed(r.point_streakiness) },
   { label: 'G streakiness', sort: 'goal_streakiness', description: GLOSSARY.goalStreakiness, render: (r) => signed(r.goal_streakiness) },
   { label: 'Point games', sort: 'point_game_pct', description: GLOSSARY.pointGamePct, render: (r) => pct(r.point_game_pct) },
-  { label: 'Best streak', sort: 'longest_point_streak', description: GLOSSARY.longestPointStreak, render: (r) => r.longest_point_streak ?? '–' },
-  { label: 'Worst drought', sort: 'longest_point_drought', lowerIsBetter: true, description: GLOSSARY.longestPointDrought, render: (r) => r.longest_point_drought ?? '–' },
+  { label: 'Streak', sort: 'longest_point_streak', description: GLOSSARY.longestPointStreak, render: (r) => r.longest_point_streak ?? '–' },
+  { label: 'Drought', sort: 'longest_point_drought', lowerIsBetter: true, description: GLOSSARY.longestPointDrought, render: (r) => r.longest_point_drought ?? '–' },
   { label: 'Now', sort: 'current_point_run', description: GLOSSARY.currentPointRun, render: (r) => pointRun(r.current_point_run) },
-  { label: 'Goal drought', sort: 'longest_goal_drought', lowerIsBetter: true, description: GLOSSARY.longestGoalDrought, render: (r) => r.longest_goal_drought ?? '–' },
+  { label: 'G drought', sort: 'longest_goal_drought', lowerIsBetter: true, description: GLOSSARY.longestGoalDrought, render: (r) => r.longest_goal_drought ?? '–' },
   { label: 'Multi-pt', sort: 'multi_point_games', description: GLOSSARY.multiPointGames, render: (r) => r.multi_point_games ?? '–' },
 ]
 

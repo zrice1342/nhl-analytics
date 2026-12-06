@@ -1,3 +1,5 @@
+import { TeamHighlights } from '../components/Highlights'
+import PageHero from '../components/PageHero'
 import TeamStandings from '../components/TeamStandings'
 import TeamStyleChart from '../components/TeamStyleChart'
 import { useScope } from '../hooks/useScope'
@@ -7,12 +9,13 @@ export default function TeamsPage() {
   const { scope } = useScope()
   return (
     <>
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">Teams {seasonLabel(scope.season)}</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Standings, special teams and 5v5 play. Click a team for its page.
-        </p>
-      </header>
+      <PageHero
+        eyebrow={`${seasonLabel(scope.season)} ${scope.gameType === 3 ? 'playoffs' : 'regular season'}`}
+        title="Teams"
+        subtitle="Standings, special teams and 5v5 play. Click a team for its page."
+      >
+        <TeamHighlights />
+      </PageHero>
       <div className="space-y-6">
         <TeamStandings />
         <TeamStyleChart />

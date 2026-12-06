@@ -14,6 +14,9 @@ import TeamSplits from '../components/TeamSplits'
 import TeamXgfChart from '../components/TeamXgfChart'
 import { seasonLabel } from '../seasons'
 import Tabs from '../components/Tabs'
+import PageHero from '../components/PageHero'
+import TeamLogo from '../components/TeamLogo'
+import { teamColors } from '../teams'
 import { useScope, useScopeSearch } from '../hooks/useScope'
 import { useTab } from '../hooks/useTab'
 
@@ -53,33 +56,56 @@ export default function TeamPage() {
     return <p className="text-slate-500">Team not found.</p>
   }
   if (error) return <p className="text-red-600">Failed to load team: {error.message}</p>
-  if (isPending) return <p className="text-slate-500">Loading…</p>
+  if (isPending) return <PageHero title="Loading…" />
 
+  const { accent } = teamColors(team.abbrev)
   const season = seasons?.find((s) => s.season === scope.season && s.game_type === scope.gameType)
   const playedPlayoffs = seasons?.some((s) => s.season === scope.season && s.game_type === 3)
   const noPlayoffs = scope.gameType === 3 && seasons !== undefined && !playedPlayoffs
 
   return (
     <div className="space-y-6">
-      <div>
-        <Link to={{ pathname: '/teams', search }} className="text-sm text-slate-500 hover:text-slate-900">
-          ← Teams
-        </Link>
-        <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">{team.team_name}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-md bg-slate-900 px-2 py-0.5 font-medium text-white">{team.abbrev}</span>
-              {season && (
-                <span className="text-slate-500">
-                  {season.wins}-{season.losses}-{season.ot_losses} · {season.points} pts
+      <PageHero
+        accent={accent}
+        back={
+          <Link to={{ pathname: '/teams', search }} className="hover:text-white">
+            ← Teams
+          </Link>
+        }
+        media={
+          <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15 sm:h-28 sm:w-28">
+            <TeamLogo abbrev={team.abbrev} dark className="h-20 w-20 sm:h-24 sm:w-24" />
+          </span>
+        }
+        eyebrow={team.city ?? team.abbrev}
+        title={team.team_name}
+        subtitle={
+          season && (
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                <span className="font-display text-2xl font-bold text-white">
+                  {season.wins}-{season.losses}
+                  {scope.gameType === 2 && `-${season.ot_losses}`}
+                </span>{' '}
+                record
+              </span>
+              {scope.gameType === 2 && (
+                <span>
+                  <span className="font-display text-2xl font-bold text-white">{season.points}</span> pts
                 </span>
               )}
-            </div>
-          </div>
-          <ScopeControls />
-        </header>
-      </div>
+              <span>
+                <span className="font-display text-2xl font-bold text-white">
+                  {season.goal_diff > 0 ? '+' : ''}
+                  {season.goal_diff}
+                </span>{' '}
+                goal diff
+              </span>
+            </span>
+          )
+        }
+        actions={<ScopeControls />}
+      />
 
       <Tabs tabs={TABS} value={tab} onChange={setTab}>
         {tab === 'overview' && (

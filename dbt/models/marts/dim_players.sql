@@ -14,11 +14,13 @@ with appearances as (
 
 roster_names as (
     -- full names: the boxscore only has "C. McDavid"; play-by-play rosters have
-    -- "Connor" / "McDavid" (default = unaccented spelling). Latest game wins.
+    -- "Connor" / "McDavid" (default = unaccented spelling) and a headshot. Latest game wins.
     select distinct on (player_id)
         (r.spot->>'playerId')::int                  as player_id,
         r.spot->'firstName'->>'default'             as first_name,
-        r.spot->'lastName'->>'default'              as last_name
+        r.spot->'lastName'->>'default'              as last_name,
+        -- NHL.com's photo URL for his latest season and team
+        r.spot->>'headshot'                         as headshot_url
     from {{ ref('base_play_by_play') }} b
     cross join lateral jsonb_array_elements(b.payload->'rosterSpots') as r(spot)
     order by player_id, b.game_id desc
@@ -43,6 +45,7 @@ select
     r.position,
     r.position = 'G'        as is_goalie,
     r.sweater_number,
+    n.headshot_url,
     r.team_id               as current_team_id,
     r.first_game_date,
     r.last_game_date

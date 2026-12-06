@@ -10,6 +10,7 @@ import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import ScopeControls from './ScopeControls'
 import SortableTh from './SortableTh'
+import TeamLogo from './TeamLogo'
 
 type SortKey = keyof TeamSeason
 
@@ -127,9 +128,10 @@ export default function TeamStandings() {
                 <tr key={t.team_id} className="group border-b border-slate-100 last:border-0">
                   <td className="py-2 pl-4 pr-3 tabular-nums text-slate-400 group-hover:bg-slate-50">{i + 1}</td>
                   <td className="sticky left-0 whitespace-nowrap bg-white py-2 pr-4 group-hover:bg-slate-50">
+                    <TeamLogo abbrev={t.abbrev} className="mr-2 h-6 w-6 align-middle" />
                     <Link
                       to={{ pathname: `/teams/${t.team_id}`, search }}
-                      className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
+                      className="align-middle font-medium text-slate-900 hover:text-sky-700 hover:underline"
                     >
                       {t.team_name}
                     </Link>

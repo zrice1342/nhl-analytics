@@ -10,6 +10,7 @@ import { useSort } from '../hooks/useSort'
 import { resultRank, sortRows, type SortValue } from '../sort'
 import Card from './Card'
 import SortableTh from './SortableTh'
+import TeamLogo from './TeamLogo'
 
 interface Column {
   key: string
@@ -39,6 +40,7 @@ const COLUMNS: Column[] = [
     render: (g, search) => (
       <>
         <span className="text-slate-400">{g.is_home ? 'vs' : '@'}</span>{' '}
+        <TeamLogo abbrev={g.opponent_abbrev} className="mx-0.5 h-5 w-5 align-middle" />{' '}
         <Link
           to={{ pathname: `/teams/${g.opponent_team_id}`, search }}
           className="text-slate-900 hover:text-sky-700 hover:underline"

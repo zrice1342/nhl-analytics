@@ -112,6 +112,8 @@ export interface Player {
   position: string
   is_goalie: boolean
   sweater_number: number | null
+  /** NHL.com photo for his latest season and team */
+  headshot_url: string | null
   current_team_id: number
   current_team_abbrev: string
   first_game_date: string
@@ -431,6 +433,7 @@ export interface PlayerSearchResult {
   is_goalie: boolean
   team_id: number
   team_abbrev: string
+  headshot_url: string | null
 }
 
 export interface Wowy {

@@ -45,7 +45,8 @@ def search_players(
                 p.position,
                 p.is_goalie,
                 p.current_team_id   as team_id,
-                t.abbrev            as team_abbrev
+                t.abbrev            as team_abbrev,
+                p.headshot_url
             from analytics_marts.dim_players p
             join analytics_marts.dim_teams t on t.team_id = p.current_team_id
             where p.full_name ilike %(contains)s or p.player_name ilike %(contains)s
@@ -72,6 +73,7 @@ def get_player(player_id: int) -> Player:
                 p.position,
                 p.is_goalie,
                 p.sweater_number,
+                p.headshot_url,
                 p.current_team_id,
                 t.abbrev as current_team_abbrev,
                 p.first_game_date,

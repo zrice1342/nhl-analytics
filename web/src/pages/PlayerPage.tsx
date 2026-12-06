@@ -17,6 +17,10 @@ import PlayerSituations from '../components/PlayerSituations'
 import PlayerShotMap from '../components/PlayerShotMap'
 import PlayerXgfChart from '../components/PlayerXgfChart'
 import Tabs from '../components/Tabs'
+import Headshot from '../components/Headshot'
+import PageHero from '../components/PageHero'
+import TeamLogo from '../components/TeamLogo'
+import { teamColors } from '../teams'
 import { useScope, useScopeSearch } from '../hooks/useScope'
 import { useTab } from '../hooks/useTab'
 
@@ -27,6 +31,7 @@ const TABS = [
 ] as const
 const TAB_IDS = TABS.map((t) => t.id)
 type TabId = (typeof TAB_IDS)[number]
+const POSITION_NAMES: Record<string, string> = { C: 'Centre', L: 'Left wing', R: 'Right wing', D: 'Defence', G: 'Goalie' }
 // goalies have no linemates or on-ice shot stats
 const GOALIE_TABS: readonly { id: TabId; label: string }[] = TABS.filter((t) => t.id !== 'linemates')
 
@@ -47,55 +52,65 @@ export default function PlayerPage() {
     return <p className="text-slate-500">Player not found.</p>
   }
   if (error) return <p className="text-red-600">Failed to load player: {error.message}</p>
-  if (isPending) return <p className="text-slate-500">Loading…</p>
+  if (isPending) return <PageHero title="Loading…" />
 
   const goalie = player.is_goalie
+  const { color, accent } = teamColors(player.current_team_abbrev)
   const tabs = goalie ? GOALIE_TABS : TABS
   // ?tab=linemates on a goalie's page falls back to the overview
   const shownTab = tabs.some((t) => t.id === tab) ? tab : 'overview'
 
   return (
     <div className="space-y-6">
-      <div>
-        <Link
-          to={{ pathname: goalie ? '/goalies' : '/', search }}
-          className="text-sm text-slate-500 hover:text-slate-900"
-        >
-          ← {goalie ? 'Goalies' : 'Skaters'}
-        </Link>
-        <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">
-              {player.full_name}
-              {player.sweater_number !== null && (
-                <span className="ml-2 font-normal text-slate-400">#{player.sweater_number}</span>
-              )}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              <Link
-                to={{ pathname: `/teams/${player.current_team_id}`, search }}
-                title={`${player.current_team_abbrev} team stats and lines`}
-                className="rounded-md bg-slate-900 px-2 py-0.5 font-medium text-white hover:bg-sky-700"
-              >
-                {player.current_team_abbrev}
-              </Link>
-              <span className="rounded-md bg-slate-200 px-2 py-0.5 font-medium text-slate-700">{player.position}</span>
-              <span className="text-slate-500">
-                {player.first_game_date} to {player.last_game_date}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
+      <PageHero
+        accent={accent}
+        back={
+          <Link to={{ pathname: goalie ? '/goalies' : '/', search }} className="hover:text-white">
+            ← {goalie ? 'Goalies' : 'Skaters'}
+          </Link>
+        }
+        media={
+          <Headshot
+            url={player.headshot_url}
+            name={player.full_name}
+            color={color}
+            className="h-24 w-24 ring-4 sm:h-28 sm:w-28"
+          />
+        }
+        eyebrow={
+          <span className="flex flex-wrap items-center gap-x-2">
+            {player.sweater_number !== null && <span>#{player.sweater_number}</span>}
+            <span>{POSITION_NAMES[player.position] ?? player.position}</span>
+          </span>
+        }
+        title={player.full_name}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
+            <Link
+              to={{ pathname: `/teams/${player.current_team_id}`, search }}
+              title={`${player.current_team_abbrev} team stats and lines`}
+              className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-0.5 font-medium text-white ring-1 ring-white/15 hover:bg-white/20"
+            >
+              <TeamLogo abbrev={player.current_team_abbrev} dark className="h-5 w-5" />
+              {player.current_team_abbrev}
+            </Link>
+            <span>
+              NHL games {player.first_game_date} to {player.last_game_date}
+            </span>
+          </span>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               to={{ pathname: '/compare', search: `${search ? `${search}&` : '?'}p=${id}` }}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg bg-white/10 px-3 py-1 text-sm font-medium text-white ring-1 ring-white/20 hover:bg-white/20"
             >
               Compare
             </Link>
             <ScopeControls />
           </div>
-        </header>
-      </div>
+        }
+      />
 
       <Tabs tabs={tabs} value={shownTab} onChange={setTab}>
         {goalie && shownTab === 'overview' && (

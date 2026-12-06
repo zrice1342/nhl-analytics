@@ -5,6 +5,10 @@ import type { PercentileStat, Percentiles, Player } from '../api/types'
 import ScopeControls from '../components/ScopeControls'
 import PlayerSearch from '../components/PlayerSearch'
 import Tooltip from '../components/Tooltip'
+import Headshot from '../components/Headshot'
+import PageHero from '../components/PageHero'
+import TeamLogo from '../components/TeamLogo'
+import { teamColors } from '../teams'
 import { seasonLabel } from '../seasons'
 import { useScope, useScopeSearch } from '../hooks/useScope'
 import { percentilesQuery } from '../hooks/usePercentiles'
@@ -45,7 +49,15 @@ function Header({ player, percentiles, onRemove }: { player?: Player; percentile
   const search = useScopeSearch()
   return (
     <div className="flex items-start justify-between gap-2">
-      <div className="min-w-0">
+      {player && (
+        <Headshot
+          url={player.headshot_url}
+          name={player.full_name}
+          color={teamColors(player.current_team_abbrev).color}
+          className="h-12 w-12"
+        />
+      )}
+      <div className="min-w-0 flex-1">
         {player ? (
           <Link
             to={{ pathname: `/players/${player.player_id}`, search }}
@@ -57,7 +69,8 @@ function Header({ player, percentiles, onRemove }: { player?: Player; percentile
           <span className="text-sm text-slate-400">Loading…</span>
         )}
         {player && (
-          <div className="text-xs text-slate-500">
+          <div className="flex items-center gap-1 text-xs text-slate-500">
+            <TeamLogo abbrev={player.current_team_abbrev} className="h-4 w-4" />
             {player.current_team_abbrev} · {player.position}
             {percentiles && ` · vs ${percentiles.group_size} ${percentiles.group}`}
           </div>
@@ -120,16 +133,12 @@ export default function ComparePage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Compare players {seasonLabel(scope.season)}</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Percentile ranks: each player against his own position group. 100 = best; the top rank in each row is bold.
-            Up to {MAX_PLAYERS} players.
-          </p>
-        </div>
-        <ScopeControls />
-      </header>
+      <PageHero
+        eyebrow={`${seasonLabel(scope.season)} ${scope.gameType === 3 ? 'playoffs' : 'regular season'}`}
+        title="Compare"
+        subtitle={`Percentile ranks: each player against his own position group. 100 = best; the top rank in each row is bold. Up to ${MAX_PLAYERS} players.`}
+        actions={<ScopeControls />}
+      />
 
       <section className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
         {canAdd && (
