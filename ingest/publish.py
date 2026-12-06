@@ -18,7 +18,7 @@ from psycopg import sql
 
 load_dotenv()
 
-WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@localhost:5433/warehouse")
+WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@127.0.0.1:5433/warehouse")
 NEON_URL = os.environ["DATABASE_URL"]
 
 LIVE = "analytics_marts"

@@ -15,6 +15,9 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - warehouse-data:/var/lib/postgresql
+      # tables + api_reader role; Postgres runs this only when the volume is empty, so it
+      # never touches an existing warehouse
+      - ./warehouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nhl -d warehouse"]
       interval: 5s

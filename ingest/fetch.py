@@ -121,21 +121,34 @@ def fetch_day(day: date, pause: float) -> None:
             time.sleep(pause)
 
 
-def season_dates(season: int) -> tuple[date, date]:
-    """First and last day of a season (e.g. 20252026), playoffs included, from the NHL."""
+def season_dates(season: int) -> tuple[date, date] | None:
+    """First and last day of a season (e.g. 20252026), playoffs included, from the NHL.
+    None if the NHL hasn't published that season yet (e.g. in July)."""
     resp = httpx.get(f"{STATS}/en/season", params={"cayenneExp": f"id={season}"}, timeout=30.0)
     resp.raise_for_status()
     rows = resp.json()["data"]
     if not rows:
-        raise SystemExit(f"unknown season {season}")
+        return None
     return (
         date.fromisoformat(rows[0]["startDate"][:10]),
         date.fromisoformat(rows[0]["endDate"][:10]),
     )
 
 
+def current_season(today: date) -> int:
+    """The season a date belongs to, e.g. 2026-12-05 -> 20262027. A season runs from
+    October to June, so July starts the next one: summer runs find no games and fetch
+    nothing, and the first night in October picks the new season up without a code change."""
+    start_year = today.year if today.month >= 7 else today.year - 1
+    return start_year * 10000 + start_year + 1
+
+
 def backfill(season: int, pause: float = 0.4) -> None:
-    start, end = season_dates(season)
+    dates = season_dates(season)
+    if dates is None:
+        print(f"season {season}: not on the NHL schedule yet, nothing to fetch")
+        return
+    start, end = dates
     # never today: games still in progress. The nightly run picks yesterday up.
     end = min(end, date.today() - timedelta(days=1))
     print(f"season {season}: {start} to {end}")
@@ -149,6 +162,8 @@ if __name__ == "__main__":
     # Already-fetched days and games are skipped from local files, so this is safe to
     # re-run; a nightly run only downloads what's new.
     parser = argparse.ArgumentParser(description="Download a season's raw NHL API data.")
-    parser.add_argument("seasons", nargs="+", type=int, help="e.g. 20252026 20262027")
-    for season in parser.parse_args().seasons:
+    parser.add_argument(
+        "seasons", nargs="*", type=int, help="e.g. 20252026 20262027 (default: the current season)"
+    )
+    for season in parser.parse_args().seasons or [current_season(date.today())]:
         backfill(season)

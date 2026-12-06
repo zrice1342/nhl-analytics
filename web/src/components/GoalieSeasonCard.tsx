@@ -35,6 +35,9 @@ const DANGER: Stat<GoalieSeason>[] = [
     note: (g) => `${g.shots_against_high} shots`,
   },
   { label: 'High-danger GSAx', description: GLOSSARY.gsaxHigh, render: (g) => signed(g.gsax_high) },
+]
+
+const CONSISTENCY: Stat<GoalieSeason>[] = [
   {
     label: 'Quality starts',
     description: GLOSSARY.qualityStarts,
@@ -42,6 +45,9 @@ const DANGER: Stat<GoalieSeason>[] = [
     note: (g) => `${g.quality_starts} of ${g.starts}`,
   },
   { label: 'Really bad starts', description: GLOSSARY.reallyBadStarts, render: (g) => g.really_bad_starts },
+  { label: 'Volatility', description: GLOSSARY.goalieVolatility, render: (g) => dec(g.volatility) },
+  { label: 'Streakiness', description: GLOSSARY.gsaxStreakiness, render: (g) => signed(g.gsax_streakiness) },
+  { label: 'Swing per start', description: GLOSSARY.gsaxPerStartSd, render: (g) => (g.gsax_per_start_sd === null ? '–' : `±${g.gsax_per_start_sd.toFixed(2)}`) },
 ]
 
 export default function GoalieSeasonCard({ playerId, scope }: { playerId: number; scope: Scope }) {
@@ -73,7 +79,8 @@ export default function GoalieSeasonCard({ playerId, scope }: { playerId: number
       <div className="space-y-4">
         <StatGrid title="Results" stats={RESULTS} row={row} />
         <StatGrid title="Shot quality (goals saved above expected)" stats={QUALITY} row={row} />
-        <StatGrid title="By shot danger & consistency" stats={DANGER} row={row} />
+        <StatGrid title="By shot danger" stats={DANGER} row={row} />
+        <StatGrid title="Consistency (starts)" stats={CONSISTENCY} row={row} />
       </div>
     </Card>
   )

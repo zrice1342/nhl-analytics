@@ -126,7 +126,11 @@ select
     -- consistency
     coalesce(st.quality_starts, 0)                                          as quality_starts,
     (st.quality_starts::float / nullif(b.starts, 0))                        as quality_start_pct,
-    coalesce(st.really_bad_starts, 0)                                       as really_bad_starts
+    coalesce(st.really_bad_starts, 0)                                       as really_bad_starts,
+    -- see agg_goalie_consistency
+    c.volatility,
+    c.gsax_streakiness,
+    c.gsax_per_start_sd
 from box b
 join {{ ref('dim_players') }} p on p.player_id = b.player_id
 left join xg x
@@ -135,3 +139,5 @@ left join danger d
     on d.player_id = b.player_id and d.season = b.season and d.game_type = b.game_type
 left join starts st
     on st.player_id = b.player_id and st.season = b.season and st.game_type = b.game_type
+left join {{ ref('agg_goalie_consistency') }} c
+    on c.player_id = b.player_id and c.season = b.season and c.game_type = b.game_type

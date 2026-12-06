@@ -28,9 +28,8 @@ interface Column {
 const COLUMNS: Column[] = [
   { label: 'GP', sort: 'gp', render: (g) => g.gp },
   { label: 'GS', sort: 'starts', description: GLOSSARY.starts, render: (g) => g.starts },
-  { label: 'W', sort: 'wins', render: (g) => g.wins },
-  { label: 'L', sort: 'losses', lowerIsBetter: true, render: (g) => g.losses },
-  { label: 'OTL', sort: 'ot_losses', description: GLOSSARY.otLosses, render: (g) => g.ot_losses },
+  // one column instead of W / L / OTL keeps the table on one screen; it sorts by wins
+  { label: 'Record', sort: 'wins', description: GLOSSARY.record, render: (g) => `${g.wins}-${g.losses}-${g.ot_losses}` },
   { label: 'SA', sort: 'shots_against', description: GLOSSARY.shotsOnGoal, render: (g) => g.shots_against },
   { label: 'SV%', sort: 'save_pct', description: GLOSSARY.savePct, render: (g) => svPct(g.save_pct) },
   { label: 'GAA', sort: 'gaa', lowerIsBetter: true, description: GLOSSARY.gaa, render: (g) => dec(g.gaa) },
@@ -43,6 +42,8 @@ const COLUMNS: Column[] = [
   { label: 'HD SV%', sort: 'save_pct_high', description: GLOSSARY.savePctHigh, render: (g) => svPct(g.save_pct_high) },
   { label: 'QS%', sort: 'quality_start_pct', description: GLOSSARY.qualityStarts, render: (g) => pct(g.quality_start_pct) },
   { label: 'RBS', sort: 'really_bad_starts', lowerIsBetter: true, description: GLOSSARY.reallyBadStarts, render: (g) => g.really_bad_starts },
+  { label: 'Volatility', sort: 'volatility', lowerIsBetter: true, description: GLOSSARY.goalieVolatility, render: (g) => dec(g.volatility) },
+  { label: 'Streakiness', sort: 'gsax_streakiness', description: GLOSSARY.gsaxStreakiness, render: (g) => signed(g.gsax_streakiness) },
 ]
 
 // a full season is 82 games and a playoff run at most 28, so the useful cut-offs differ

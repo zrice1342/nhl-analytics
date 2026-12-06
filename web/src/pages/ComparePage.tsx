@@ -1,31 +1,34 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { getJson } from '../api/client'
-import type { Percentiles, PercentileStat, Player } from '../api/types'
+import type { PercentileStat, Percentiles, Player } from '../api/types'
 import ScopeControls from '../components/ScopeControls'
 import PlayerSearch from '../components/PlayerSearch'
 import Tooltip from '../components/Tooltip'
 import { seasonLabel } from '../seasons'
 import { useScope, useScopeSearch } from '../hooks/useScope'
-import { usePercentiles } from '../hooks/usePercentiles'
+import { percentilesQuery } from '../hooks/usePercentiles'
 import { PERCENTILE_STATS, percentileColor } from '../percentileStats'
 
-type Slot = 'a' | 'b'
+// more than this and the columns get too narrow to read on a laptop
+const MAX_PLAYERS = 5
 
-function usePlayer(id: number | null) {
-  return useQuery({
-    queryKey: ['player', id],
-    queryFn: ({ signal }) => getJson<Player>(`/players/${id}`, {}, signal),
-    enabled: id !== null,
-  })
+/**
+ * Player ids from the URL: ?p=8478402,8477934 (in the order they were added). The old
+ * two-slot links (?a=..&b=..) still work.
+ */
+function parseIds(params: URLSearchParams): number[] {
+  const raw = params.get('p')?.split(',') ?? [params.get('a'), params.get('b')]
+  const ids = raw.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+  return [...new Set(ids)].slice(0, MAX_PLAYERS)
 }
 
-function Cell({ stat }: { stat: PercentileStat | undefined }) {
+function Cell({ stat, best }: { stat: PercentileStat | undefined; best: boolean }) {
   if (!stat || stat.percentile === null) return <div className="text-right text-sm text-slate-400">–</div>
   const info = PERCENTILE_STATS[stat.stat]
   const rank = Math.round(stat.percentile * 100)
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_2rem] items-center gap-2 text-sm">
+    <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_1.75rem] items-center gap-2 text-sm">
       <div className="h-2.5 rounded-full bg-slate-100">
         <div
           className="h-full rounded-full"
@@ -33,30 +36,40 @@ function Cell({ stat }: { stat: PercentileStat | undefined }) {
         />
       </div>
       <span className="text-right text-xs tabular-nums text-slate-500">{stat.value === null ? '–' : info.format(stat.value)}</span>
-      <span className="text-right font-semibold tabular-nums text-slate-900">{rank}</span>
+      <span className={`text-right tabular-nums ${best ? 'font-bold text-slate-900' : 'text-slate-600'}`}>{rank}</span>
     </div>
   )
 }
 
-function Header({ player, percentiles, onClear }: { player?: Player; percentiles?: Percentiles; onClear: () => void }) {
+function Header({ player, percentiles, onRemove }: { player?: Player; percentiles?: Percentiles; onRemove: () => void }) {
   const search = useScopeSearch()
-  if (!player) return null
   return (
     <div className="flex items-start justify-between gap-2">
-      <div>
-        <Link
-          to={{ pathname: `/players/${player.player_id}`, search }}
-          className="text-lg font-semibold text-slate-900 hover:text-sky-700 hover:underline"
-        >
-          {player.full_name}
-        </Link>
-        <div className="text-xs text-slate-500">
-          {player.current_team_abbrev} · {player.position}
-          {percentiles && ` · vs ${percentiles.group_size} ${percentiles.group}`}
-        </div>
+      <div className="min-w-0">
+        {player ? (
+          <Link
+            to={{ pathname: `/players/${player.player_id}`, search }}
+            className="block truncate font-semibold text-slate-900 hover:text-sky-700 hover:underline"
+          >
+            {player.full_name}
+          </Link>
+        ) : (
+          <span className="text-sm text-slate-400">Loading…</span>
+        )}
+        {player && (
+          <div className="text-xs text-slate-500">
+            {player.current_team_abbrev} · {player.position}
+            {percentiles && ` · vs ${percentiles.group_size} ${percentiles.group}`}
+          </div>
+        )}
       </div>
-      <button type="button" onClick={onClear} className="text-xs text-slate-400 hover:text-slate-700">
-        change
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${player?.full_name ?? 'player'}`}
+        className="shrink-0 text-lg leading-none text-slate-400 hover:text-slate-700"
+      >
+        ×
       </button>
     </div>
   )
@@ -65,33 +78,45 @@ function Header({ player, percentiles, onClear }: { player?: Player; percentiles
 export default function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { scope } = useScope()
-  const idOf = (slot: Slot) => {
-    const n = Number(searchParams.get(slot))
-    return Number.isInteger(n) && n > 0 ? n : null
-  }
-  const ids = { a: idOf('a'), b: idOf('b') }
+  const ids = parseIds(searchParams)
 
-  const setSlot = (slot: Slot, id: number | null) =>
+  const setIds = (next: number[]) =>
     setSearchParams(
       (params) => {
-        if (id === null) params.delete(slot)
-        else params.set(slot, String(id))
+        params.delete('a')
+        params.delete('b')
+        if (next.length === 0) params.delete('p')
+        else params.set('p', next.join(','))
         return params
       },
       { replace: true },
     )
 
-  const players = { a: usePlayer(ids.a), b: usePlayer(ids.b) }
-  const pa = usePercentiles(ids.a ?? 0, scope, ids.a !== null)
-  const pb = usePercentiles(ids.b ?? 0, scope, ids.b !== null)
-  const percentiles = { a: ids.a ? pa.data : undefined, b: ids.b ? pb.data : undefined }
+  const players = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['player', id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => getJson<Player>(`/players/${id}`, {}, signal),
+    })),
+  })
+  const percentiles = useQueries({ queries: ids.map((id) => percentilesQuery(id, scope)) })
 
-  // every stat either player has, in the API's order (skaters and goalies differ)
-  const statOrder = [...(percentiles.a?.stats ?? []), ...(percentiles.b?.stats ?? [])]
+  // every stat any player has, in the API's order (skaters and goalies differ)
+  const statOrder = percentiles
+    .flatMap((q) => q.data?.stats ?? [])
     .map((s) => s.stat)
     .filter((s, i, all) => all.indexOf(s) === i && PERCENTILE_STATS[s])
-  const find = (slot: Slot, stat: string) => percentiles[slot]?.stats.find((s) => s.stat === stat)
   const groups = [...new Set(statOrder.map((s) => PERCENTILE_STATS[s].group))]
+  const find = (i: number, stat: string) => percentiles[i].data?.stats.find((s) => s.stat === stat)
+  /** the highest percentile in a row, so the leader stands out (only with 2+ to compare) */
+  const bestOf = (stat: string) => {
+    const ranks = ids.map((_, i) => find(i, stat)?.percentile ?? null).filter((p): p is number => p !== null)
+    return ranks.length > 1 ? Math.max(...ranks) : null
+  }
+
+  const canAdd = ids.length < MAX_PLAYERS
+  // stat names + one column per player; 5 players fit a laptop screen, phones scroll sideways
+  const columns = Math.max(ids.length, 1)
+  const gridTemplate = `minmax(6.5rem, 10rem) repeat(${columns}, minmax(10rem, 1fr))`
 
   return (
     <div className="space-y-6">
@@ -99,54 +124,71 @@ export default function ComparePage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Compare players {seasonLabel(scope.season)}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Percentile ranks: each player against his own position group. 100 = best.
+            Percentile ranks: each player against his own position group. 100 = best; the top rank in each row is bold.
+            Up to {MAX_PLAYERS} players.
           </p>
         </div>
         <ScopeControls />
       </header>
 
-      <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <div className="grid gap-6 md:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="hidden md:block" />
-          {(['a', 'b'] as const).map((slot) => (
-            <div key={slot}>
-              {ids[slot] === null ? (
-                <PlayerSearch
-                  placeholder={slot === 'a' ? 'First player…' : 'Second player…'}
-                  onSelect={(p) => setSlot(slot, p.player_id)}
-                />
-              ) : (
-                <Header player={players[slot].data} percentiles={percentiles[slot]} onClear={() => setSlot(slot, null)} />
-              )}
+      <section className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+        {canAdd && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-5 py-4">
+            <div className="w-full sm:w-72">
+              <PlayerSearch
+                placeholder={ids.length === 0 ? 'Pick a player…' : 'Add a player…'}
+                onSelect={(p) => setIds([...ids, p.player_id])}
+              />
             </div>
-          ))}
-        </div>
+            <span className="text-xs text-slate-500">
+              {ids.length} of {MAX_PLAYERS}
+            </span>
+          </div>
+        )}
+        {/* wide comparisons scroll sideways; the stat names stay put */}
+        <div className="overflow-x-auto p-5">
+          <div className="grid gap-x-5 gap-y-2" style={{ gridTemplateColumns: gridTemplate }}>
+            <div className="sticky left-0 z-10 bg-white" />
+            {ids.map((id, i) => (
+              <Header
+                key={id}
+                player={players[i].data}
+                percentiles={percentiles[i].data}
+                onRemove={() => setIds(ids.filter((x) => x !== id))}
+              />
+            ))}
 
-        {statOrder.length > 0 && (
-          <div className="mt-6 space-y-5">
             {groups.map((group) => (
-              <div key={group}>
-                <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">{group}</h3>
-                <ul className="space-y-2">
-                  {statOrder
-                    .filter((s) => PERCENTILE_STATS[s].group === group)
-                    .map((s) => (
-                      <li key={s} className="grid items-center gap-x-6 gap-y-1 md:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)]">
-                        <span className="text-sm text-slate-600">
+              <div key={group} className="contents">
+                <h3 className="sticky left-0 z-10 col-span-1 bg-white pt-4 text-xs font-medium uppercase tracking-wide text-slate-500">
+                  {group}
+                </h3>
+                <div style={{ gridColumn: `span ${columns}` }} />
+                {statOrder
+                  .filter((s) => PERCENTILE_STATS[s].group === group)
+                  .map((s) => {
+                    const best = bestOf(s)
+                    return (
+                      <div key={s} className="contents">
+                        <span className="sticky left-0 z-10 bg-white pr-2 text-sm text-slate-600">
                           <Tooltip text={PERCENTILE_STATS[s].description}>{PERCENTILE_STATS[s].label}</Tooltip>
                         </span>
-                        <Cell stat={find('a', s)} />
-                        <Cell stat={find('b', s)} />
-                      </li>
-                    ))}
-                </ul>
+                        {ids.map((id, i) => {
+                          const stat = find(i, s)
+                          return <Cell key={id} stat={stat} best={best !== null && stat?.percentile === best} />
+                        })}
+                      </div>
+                    )
+                  })}
               </div>
             ))}
           </div>
-        )}
-        {statOrder.length === 0 && (
-          <p className="mt-6 text-sm text-slate-500">Pick two players to compare.</p>
-        )}
+          {ids.length < 2 && (
+            <p className="mt-6 text-sm text-slate-500">
+              {ids.length === 0 ? 'Pick players to compare.' : 'Add another player to compare.'}
+            </p>
+          )}
+        </div>
       </section>
     </div>
   )

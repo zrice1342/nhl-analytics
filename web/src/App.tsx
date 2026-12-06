@@ -12,10 +12,10 @@ export default function App() {
   return (
     <>
       <nav className="bg-slate-900 text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8">
           <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-sky-400" aria-hidden />
-            NHL Analytics
+            <span title="Hockey Geek Database">HockeygDB</span>
           </Link>
           <NavLink
             to="/"
@@ -56,7 +56,7 @@ export default function App() {
           </div>
         </div>
       </nav>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
         <SeasonsProvider>
         <Routes>
           <Route path="/" element={<LeaderboardPage />} />

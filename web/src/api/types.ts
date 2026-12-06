@@ -5,6 +5,8 @@ export type SkaterSort =
   | 'primary_assists' | 'primary_points_pct' | 'primary_assists_per60_5v5' | 'points_per60_5v5' | 'pp_points_per60'
   | 'ca_per60_5v5' | 'xga_per60_5v5' | 'xga_per60_rel_5v5' | 'pk_toi_per_gp'
   | 'penalties_taken' | 'penalties_drawn' | 'penalty_diff' | 'blocked_shots' | 'takeaways' | 'giveaways'
+  | 'point_streakiness' | 'goal_streakiness' | 'point_game_pct' | 'longest_point_streak'
+  | 'longest_point_drought' | 'current_point_run' | 'longest_goal_drought' | 'multi_point_games'
   | 'oz_faceoff_pct' | 'qot_xgf_pct' | 'qoc_xgf_pct'
   | 'impact_total' | 'impact_ev_offence' | 'impact_ev_defence' | 'impact_pp' | 'impact_pk'
   | 'impact_finishing' | 'impact_penalties'
@@ -65,6 +67,18 @@ export interface SkaterSeason {
   blocked_shots: number
   takeaways: number
   giveaways: number
+  // streaks: streakiness is a runs-test z-score (0 = random order, + = bunched up);
+  // null under 20 games or 5 of each result
+  point_streakiness: number | null
+  goal_streakiness: number | null
+  point_game_pct: number | null
+  longest_point_streak: number | null
+  longest_point_drought: number | null
+  /** +5 = on a 5-game point streak, -3 = 3 games without a point */
+  current_point_run: number | null
+  longest_goal_streak: number | null
+  longest_goal_drought: number | null
+  multi_point_games: number | null
   // usage
   oz_faceoff_pct: number | null
   qot_xgf_pct: number | null
@@ -115,6 +129,8 @@ export interface PlayerGame {
   assists: number
   points: number
   shots_on_goal: number
+  /** expected goals from his own shots this game */
+  ixg: number
   toi_seconds: number
   cf_5v5: number | null
   ca_5v5: number | null
@@ -368,6 +384,12 @@ export interface GoalieSeason {
   quality_starts: number
   quality_start_pct: number | null
   really_bad_starts: number
+  // consistency over his starts (null on small samples): volatility ~1 = swings as much as
+  // the shots allow, above 1 = boom-or-bust; streakiness = runs-test z on GSAx > 0 starts
+  volatility: number | null
+  gsax_streakiness: number | null
+  /** standard deviation of GSAx from start to start, in goals */
+  gsax_per_start_sd: number | null
 }
 
 export interface GoalieGame {

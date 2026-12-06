@@ -106,6 +106,18 @@ class SkaterSeason(BaseModel):
     blocked_shots: int
     takeaways: int
     giveaways: int
+    # streaks: streakiness is a runs-test z-score (0 = random order, + = bunched up);
+    # null under 20 games or 5 of each result
+    point_streakiness: float | None
+    goal_streakiness: float | None
+    point_game_pct: float | None
+    longest_point_streak: int | None
+    longest_point_drought: int | None
+    # +5 = on a 5-game point streak, -3 = 3 games without one
+    current_point_run: int | None
+    longest_goal_streak: int | None
+    longest_goal_drought: int | None
+    multi_point_games: int | None
     # usage
     oz_faceoff_pct: float | None
     qot_xgf_pct: float | None
@@ -136,6 +148,7 @@ class PlayerGame(BaseModel):
     assists: int
     points: int
     shots_on_goal: int
+    ixg: float
     toi_seconds: int
     cf_5v5: int | None
     ca_5v5: int | None
@@ -189,6 +202,14 @@ SkaterSort = Literal[
     "blocked_shots",
     "takeaways",
     "giveaways",
+    "point_streakiness",
+    "goal_streakiness",
+    "point_game_pct",
+    "longest_point_streak",
+    "longest_point_drought",
+    "current_point_run",
+    "longest_goal_drought",
+    "multi_point_games",
     "oz_faceoff_pct",
     "qot_xgf_pct",
     "qoc_xgf_pct",
@@ -430,6 +451,11 @@ class GoalieSeason(BaseModel):
     quality_starts: int
     quality_start_pct: float | None
     really_bad_starts: int
+    # consistency over his starts: volatility ~1 = swings as much as the shots allow, above
+    # 1 = boom-or-bust; streakiness = runs-test z on GSAx > 0 starts. Null on small samples
+    volatility: float | None
+    gsax_streakiness: float | None
+    gsax_per_start_sd: float | None
 
 
 class GoalieGame(BaseModel):

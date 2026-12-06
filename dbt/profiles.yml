@@ -15,7 +15,7 @@ nhl:
     # throwaway service container
     warehouse:
       type: postgres
-      host: "{{ env_var('WAREHOUSE_HOST', 'localhost') }}"
+      host: "{{ env_var('WAREHOUSE_HOST', '127.0.0.1') }}"
       user: "{{ env_var('WAREHOUSE_USER', 'nhl') }}"
       password: "{{ env_var('WAREHOUSE_PASSWORD', 'nhl') }}"
       dbname: "{{ env_var('WAREHOUSE_DB', 'warehouse') }}"

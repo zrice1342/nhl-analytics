@@ -175,6 +175,64 @@ def test_player_seasons_match_game_log(client):
         assert totals["points"] == sum(g["points"] for g in games)
 
 
+def test_streaks_match_game_log(client):
+    """Streak lengths recomputed from the game log; the game-log ixG adds up to the season's."""
+    params = {"season": 20242025, "game_type": 2}
+    games = client.get("/players/8478402/games", params=params).json()
+    season = next(
+        s
+        for s in client.get("/players/8478402/seasons").json()
+        if (s["season"], s["game_type"]) == (20242025, 2)
+    )
+
+    # split the season into runs of point / no-point games
+    runs: list[tuple[bool, int]] = []
+    for g in games:
+        hit = g["points"] > 0
+        if runs and runs[-1][0] == hit:
+            runs[-1] = (hit, runs[-1][1] + 1)
+        else:
+            runs.append((hit, 1))
+
+    assert season["longest_point_streak"] == max(n for hit, n in runs if hit)
+    assert season["longest_point_drought"] == max((n for hit, n in runs if not hit), default=0)
+    last_hit, last_len = runs[-1]
+    assert season["current_point_run"] == (last_len if last_hit else -last_len)
+    assert season["multi_point_games"] == sum(g["points"] >= 2 for g in games)
+    assert season["point_game_pct"] == pytest.approx(
+        sum(g["points"] > 0 for g in games) / len(games)
+    )
+    assert sum(g["ixg"] for g in games) == pytest.approx(season["ixg"])
+    # 82 games, plenty of each result: the runs test has a value
+    assert season["point_streakiness"] is not None
+
+
+def test_leaderboard_sorts_by_streakiness(client):
+    r = client.get(
+        "/leaderboards/skaters",
+        params={"season": 20242025, "sort": "point_streakiness", "limit": 5},
+    )
+    assert r.status_code == 200
+    values = [row["point_streakiness"] for row in r.json()["rows"]]
+    assert values == sorted(values, reverse=True)
+
+
+def test_goalie_consistency(client):
+    goalies = client.get("/leaderboards/goalies", params={"season": 20242025}).json()
+    workhorses = [g for g in goalies if g["starts"] >= 40]
+    assert workhorses
+    for g in workhorses:
+        # a dispersion ratio: chance alone gives ~0.65-1.4 over a season of starts
+        assert 0.3 < g["volatility"] < 3
+        assert g["gsax_streakiness"] is not None
+        assert g["gsax_per_start_sd"] > 0
+    # the league as a whole swings about as much as chance predicts
+    mean = sum(g["volatility"] for g in workhorses) / len(workhorses)
+    assert 0.8 < mean < 1.25
+    # too few starts to judge: left blank
+    assert all(g["volatility"] is None for g in goalies if g["starts"] < 10)
+
+
 def test_player_seasons_unknown_player_is_404(client):
     assert client.get("/players/1/seasons").status_code == 404
 

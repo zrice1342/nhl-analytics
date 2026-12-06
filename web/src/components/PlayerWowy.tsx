@@ -11,7 +11,7 @@ import { sortRows, type SortValue } from '../sort'
 import Card from './Card'
 import SortableTh from './SortableTh'
 
-/** xGF% with a small coloured difference vs "together": blue = better apart, red = worse */
+/** xGF% apart with a small coloured change from "together": blue = better apart, red = worse apart */
 function Apart({ value, together, seconds }: { value: number | null; together: number | null; seconds: number }) {
   if (value === null || seconds < 60 * 30) return <span className="text-slate-400">–</span>
   const diff = together === null ? null : value - together
@@ -38,7 +38,8 @@ interface Column {
   render: (w: Wowy, search: string) => ReactNode
 }
 
-const COLUMNS: Column[] = [
+// headers name the player ("C. McDavid without") so it's clear whose numbers each column holds
+const columns = (name: string): Column[] => [
   {
     key: 'name',
     label: 'Teammate',
@@ -60,29 +61,38 @@ const COLUMNS: Column[] = [
   { key: 'toi', label: 'TOI together', value: (w) => w.toi_together_seconds, render: (w) => toi(w.toi_together_seconds) },
   {
     key: 'together',
-    label: 'Together xGF%',
+    label: 'xGF% together',
     description: GLOSSARY.wowyTogether,
     value: (w) => w.xgf_pct_together,
     render: (w) => <span className="font-semibold text-slate-900">{pct(w.xgf_pct_together)}</span>,
   },
   {
     key: 'me',
-    label: 'Him without',
+    label: `${name} without them`,
     description: GLOSSARY.wowyPlayerApart,
     value: (w) => w.xgf_pct_player_apart,
     render: (w) => <Apart value={w.xgf_pct_player_apart} together={w.xgf_pct_together} seconds={w.player_apart_seconds} />,
   },
   {
     key: 'them',
-    label: 'Them without him',
+    label: `Teammate without ${name}`,
     description: GLOSSARY.wowyTeammateApart,
     value: (w) => w.xgf_pct_teammate_apart,
     render: (w) => <Apart value={w.xgf_pct_teammate_apart} together={w.xgf_pct_together} seconds={w.teammate_apart_seconds} />,
   },
 ]
 
-export default function PlayerWowy({ playerId, scope }: { playerId: number; scope: Scope }) {
+export default function PlayerWowy({
+  playerId,
+  playerName,
+  scope,
+}: {
+  playerId: number
+  playerName: string
+  scope: Scope
+}) {
   const search = useScopeSearch()
+  const COLUMNS = columns(playerName)
   const sort = useSort<string>('toi')
   const { data, error, isPending } = useQuery({
     queryKey: ['player', playerId, 'wowy', scope.season, scope.gameType],
@@ -107,7 +117,7 @@ export default function PlayerWowy({ playerId, scope }: { playerId: number; scop
     <Card
       flush
       title={title}
-      subtitle="5-on-5 xGF% together and apart. A teammate who drops a lot without him is being lifted by him."
+      subtitle={`5-on-5 xGF% (share of expected goals) with each teammate, and for each of them on their own shifts. Small numbers are the change from playing together. Red under "Teammate without ${playerName}" means that teammate does worse without him.`}
     >
       <div className="max-h-[32rem] overflow-auto">
         <table className="w-full text-sm">

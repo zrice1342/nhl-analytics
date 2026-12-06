@@ -1,0 +1,103 @@
+name: Nightly data refresh
+
+# Every morning: download last night's games, rebuild the warehouse from scratch in a
+# throwaway Postgres, retrain xG and publish the serving tables to Neon. Nothing persists
+# between runs except R2 (raw API responses) and Neon (what the site reads), so every run
+# starts clean and any run can be repeated.
+on:
+  schedule:
+    # 10:00 UTC = 5-6 am Eastern: late West-coast games end ~1 am Eastern and turn
+    # official ("OFF") a while after that
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to Neon (untick for a dry run that only builds and tests)
+        type: boolean
+        default: true
+
+# never two runs at once: both would publish, and the second swap would fail on the lock
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      # same image and settings as docker-compose.yml; the job connects on 127.0.0.1:5433,
+      # the defaults in ingest/, ml/ and dbt/profiles.yml
+      warehouse:
+        image: postgres:18
+        env:
+          POSTGRES_USER: nhl
+          POSTGRES_PASSWORD: nhl
+          POSTGRES_DB: warehouse
+        ports:
+          - 5433:5432
+        options: >-
+          --shm-size=1g
+          --health-cmd "pg_isready -U nhl -d warehouse"
+          --health-interval 5s
+          --health-retries 20
+    env:
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      # dbt renders every profile output; the unused Neon "dev" one just needs values
+      PGHOST: unused
+      PGUSER: unused
+      PGPASSWORD: unused
+      PGDATABASE: unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      - name: Create warehouse tables
+        run: psql "postgresql://nhl:nhl@127.0.0.1:5433/warehouse" -v ON_ERROR_STOP=1 -f warehouse/init.sql
+
+      - name: Download raw data from R2
+        run: uv run python -m ingest.r2 pull
+
+      - name: Fetch new games (current season)
+        run: uv run python -m ingest.fetch
+
+      # straight after fetching, so new files are saved even if a later step fails
+      - name: Save new raw files to R2
+        run: uv run python -m ingest.r2 push
+
+      - name: Load raw JSON into the warehouse
+        run: uv run python -m ingest.load
+
+      - name: dbt deps
+        working-directory: dbt
+        run: uv run dbt deps
+
+      # the xG model trains on fct_shots, and everything after it needs the model's output.
+      # `run`, not `build`: some of these models' tests check against tables (stg_games,
+      # dim_teams) that only exist after the full build, which runs every test anyway
+      - name: Build shots
+        working-directory: dbt
+        run: uv run dbt run --select +fct_shots
+
+      - name: Train xG and score every shot
+        run: uv run python -m ml.xg.train --write
+
+      # all models + every data test: a failing test stops the run before Neon is touched
+      - name: Build everything
+        working-directory: dbt
+        run: uv run dbt build
+
+      - name: Publish to Neon
+        if: github.event_name == 'schedule' || inputs.publish
+        run: uv run python -m ingest.publish
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -28,7 +28,7 @@ SOURCES = [
 
 
 # raw data loads into the warehouse (local Docker or CI), never Neon; see ingest/publish.py
-WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@localhost:5433/warehouse")
+WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@127.0.0.1:5433/warehouse")
 
 
 def data_files(folder: Path) -> list[Path]:

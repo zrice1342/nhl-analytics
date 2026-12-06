@@ -1,4 +1,4 @@
-# NHL ANALYTICS PROJECT
+# HockeygDB (Hockey Geek Database)
  end-to-end NHL analytics app: a data pipeline, an expected-goals model, an API and a web UI, built on the full 2024-25 season.\
 ![CI](https://github.com/zrice1342/nhl-analytics/actions/workflows/ci.yml/badge.svg)
 

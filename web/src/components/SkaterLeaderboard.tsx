@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import type { GameType, SkaterLeaderboardPage, SkaterSeason, SkaterSort, SortOrder } from '../api/types'
-import { dec, pct, signed, signedPct, toi } from '../format'
+import { dec, pct, pointRun, signed, signedPct, toi } from '../format'
 import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import { useTab } from '../hooks/useTab'
 import { GLOSSARY } from '../glossary'
@@ -80,7 +80,20 @@ const VALUE: Column[] = [
   { label: 'QoC', sort: 'qoc_xgf_pct', description: GLOSSARY.qoc, render: (r) => pct(r.qoc_xgf_pct) },
 ]
 
-type View = 'value' | 'scoring' | 'playmaking' | 'defence'
+const STREAKS: Column[] = [
+  GP,
+  { label: 'P', sort: 'points', render: (r) => r.points },
+  { label: 'Streakiness', sort: 'point_streakiness', description: GLOSSARY.pointStreakiness, render: (r) => signed(r.point_streakiness) },
+  { label: 'G streakiness', sort: 'goal_streakiness', description: GLOSSARY.goalStreakiness, render: (r) => signed(r.goal_streakiness) },
+  { label: 'Point games', sort: 'point_game_pct', description: GLOSSARY.pointGamePct, render: (r) => pct(r.point_game_pct) },
+  { label: 'Best streak', sort: 'longest_point_streak', description: GLOSSARY.longestPointStreak, render: (r) => r.longest_point_streak ?? '–' },
+  { label: 'Worst drought', sort: 'longest_point_drought', lowerIsBetter: true, description: GLOSSARY.longestPointDrought, render: (r) => r.longest_point_drought ?? '–' },
+  { label: 'Now', sort: 'current_point_run', description: GLOSSARY.currentPointRun, render: (r) => pointRun(r.current_point_run) },
+  { label: 'Goal drought', sort: 'longest_goal_drought', lowerIsBetter: true, description: GLOSSARY.longestGoalDrought, render: (r) => r.longest_goal_drought ?? '–' },
+  { label: 'Multi-pt', sort: 'multi_point_games', description: GLOSSARY.multiPointGames, render: (r) => r.multi_point_games ?? '–' },
+]
+
+type View = 'value' | 'scoring' | 'playmaking' | 'defence' | 'streaks'
 
 const VIEWS: Record<View, { label: string; columns: Column[]; sort: SkaterSort; order: SortOrder; hasFloor: boolean }> = {
   // a season total, so no TOI floor: low-minute players sit near 0, not at the extremes
@@ -89,6 +102,8 @@ const VIEWS: Record<View, { label: string; columns: Column[]; sort: SkaterSort; 
   playmaking: { label: 'Playmaking', columns: PLAYMAKING, sort: 'primary_assists_per60_5v5', order: 'desc', hasFloor: true },
   defence: { label: 'Defence', columns: DEFENCE, sort: 'xga_per60_rel_5v5', order: 'asc', hasFloor: true },
   value: { label: 'Value', columns: VALUE, sort: 'impact_total', order: 'desc', hasFloor: false },
+  // no floor needed: streakiness is blank until a player has 20 games and 5 with / 5 without a point
+  streaks: { label: 'Streaks', columns: STREAKS, sort: 'point_streakiness', order: 'desc', hasFloor: false },
 }
 // 5v5 minutes for a full season; a season in progress scales it down (seasonProgress)
 const FULL_SEASON_MIN_TOI: Record<GameType, number> = { 2: 500, 3: 60 }
@@ -249,7 +264,7 @@ export default function SkaterLeaderboard() {
                     {columns.map((c) => (
                       <td
                         key={c.label}
-                        className={`py-2 pr-4 text-right tabular-nums group-hover:bg-slate-50 ${
+                        className={`whitespace-nowrap py-2 pr-4 text-right tabular-nums group-hover:bg-slate-50 ${
                           c.sort === sort ? 'bg-sky-50/60 font-semibold text-slate-900' : 'text-slate-700'
                         }`}
                       >

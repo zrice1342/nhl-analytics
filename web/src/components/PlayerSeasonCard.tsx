@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client'
 import type { PlayerSeason, Scope } from '../api/types'
-import { dec, pct, signed, signedPct, toi } from '../format'
+import { dec, pct, pointRun, signed, signedPct, toi } from '../format'
 import { GLOSSARY } from '../glossary'
 import Breakdown from './Breakdown'
 import Card from './Card'
@@ -90,6 +90,25 @@ const DEFENCE: Stat<PlayerSeason>[] = [
   },
 ]
 
+const STREAKS: Stat<PlayerSeason>[] = [
+  {
+    label: 'Streakiness',
+    description: GLOSSARY.pointStreakiness,
+    render: (s) => signed(s.point_streakiness),
+    note: (s) => (s.goal_streakiness === null ? null : `goals ${signed(s.goal_streakiness)}`),
+  },
+  { label: 'Point games', description: GLOSSARY.pointGamePct, render: (s) => pct(s.point_game_pct) },
+  { label: 'Best streak', description: GLOSSARY.longestPointStreak, render: (s) => s.longest_point_streak ?? '–' },
+  { label: 'Worst drought', description: GLOSSARY.longestPointDrought, render: (s) => s.longest_point_drought ?? '–' },
+  { label: 'Now', description: GLOSSARY.currentPointRun, render: (s) => pointRun(s.current_point_run) },
+  {
+    label: 'Multi-point',
+    description: GLOSSARY.multiPointGames,
+    render: (s) => s.multi_point_games ?? '–',
+    note: (s) => (s.longest_goal_drought === null ? null : `goal drought ${s.longest_goal_drought}`),
+  },
+]
+
 const USAGE: Stat<PlayerSeason>[] = [
   { label: 'OZ faceoff %', description: GLOSSARY.ozFaceoffPct, render: (s) => pct(s.oz_faceoff_pct) },
   { label: 'Teammate quality', description: GLOSSARY.qot, render: (s) => pct(s.qot_xgf_pct) },
@@ -146,6 +165,7 @@ export default function PlayerSeasonCard({ playerId, scope }: { playerId: number
         <StatGrid title="Shot quality & 5v5 on-ice" stats={ANALYTICS} row={row} />
         <StatGrid title="Playmaking" stats={PLAYMAKING} row={row} />
         <StatGrid title="Defence (5v5 on-ice)" stats={DEFENCE} row={row} />
+        <StatGrid title="Streaks" stats={STREAKS} row={row} />
         <StatGrid title="Usage (5v5)" stats={USAGE} row={row} />
         <ValueBreakdown row={row} />
       </div>

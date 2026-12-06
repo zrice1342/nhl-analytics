@@ -16,6 +16,25 @@ export const GLOSSARY = {
   playerCfRel: 'His team’s CF% with him on the ice minus without him. Above 0 means they control the puck more when he plays.',
   playerXgfRel: 'His team’s xGF% with him on the ice minus without him. Above 0 means they get better chances when he plays.',
 
+  // ---- player, streaks ----
+  pointStreakiness:
+    'How bunched up his point games are compared with the same games in random order. 0 is random, above 2 is clearly streaky, below 0 is steadier than chance. His scoring rate is already accounted for.',
+  goalStreakiness:
+    'How bunched up his goal games are compared with the same games in random order. 0 is random, above 2 is clearly streaky, below 0 is steadier than chance.',
+  pointGamePct: 'Share of his games with at least one point. Higher is better.',
+  longestPointStreak: 'Most games in a row with at least one point.',
+  longestPointDrought: 'Most games in a row without a point. Shorter is better.',
+  currentPointRun: 'His run going into the latest game: a point streak (e.g. 5 straight) or a drought (e.g. 3 without).',
+  longestGoalDrought: 'Most games in a row without a goal. Shorter is better.',
+  multiPointGames: 'Games with 2 or more points.',
+
+  // ---- goalie, consistency ----
+  goalieVolatility:
+    'How much his goals against swing from start to start, compared with what the shots he faced would cause by chance. 1.0 is as steady as the shots allow; higher means more boom-or-bust nights. Lower is steadier.',
+  gsaxStreakiness:
+    'How bunched up his good starts (GSAx above 0) are compared with the same starts in random order. 0 is random, above 2 is clearly streaky, below 0 is steadier than chance.',
+  gsaxPerStartSd: 'Typical size of his start-to-start swing in GSAx, in goals. Lower is steadier.',
+
   // ---- player, single game ----
   shotsOnGoal: 'Shots the goalie had to stop, plus goals.',
   gameToi: 'Ice time in this game.',
@@ -144,9 +163,11 @@ export const GLOSSARY = {
   qoc: 'Quality of competition: the average xGF% of the opponents on the ice against him. Higher means tougher opponents.',
 
   // ---- with or without you ----
-  wowyTogether: 'Share of 5-on-5 expected goals while both were on the ice together.',
-  wowyPlayerApart: 'His xGF% when this teammate was not on the ice with him.',
-  wowyTeammateApart: 'The teammate’s xGF% when he was not on the ice with them.',
+  wowyTogether: 'Share of 5-on-5 expected goals while both were on the ice. Higher is better.',
+  wowyPlayerApart:
+    'This player’s xGF% on shifts without this teammate. The small number is the change from playing together: red means he does worse without them.',
+  wowyTeammateApart:
+    'The teammate’s xGF% on shifts without this player. The small number is the change from playing together: red means the teammate does worse without him, so he is lifting them.',
 
   // ---- team goal differential breakdown ----
   gdXg5v5: 'Expected goals for minus against at 5-on-5: how well they played at full strength.',

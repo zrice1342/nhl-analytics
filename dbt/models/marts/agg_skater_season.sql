@@ -261,6 +261,17 @@ select
     b.takeaways,
     b.giveaways,
 
+    -- streaks (see agg_skater_streaks)
+    st.point_streakiness,
+    st.goal_streakiness,
+    st.point_game_pct,
+    st.longest_point_streak,
+    st.longest_point_drought,
+    st.current_point_run,
+    st.longest_goal_streak,
+    st.longest_goal_drought,
+    st.multi_point_games,
+
     -- usage context
     u.oz_faceoff_pct,
     u.qot_xgf_pct,
@@ -294,5 +305,7 @@ left join impact im
     on im.player_id = b.player_id and im.season = b.season and im.game_type = b.game_type
 left join league_rates lr
     on lr.season = b.season and lr.game_type = b.game_type
+left join {{ ref('agg_skater_streaks') }} st
+    on st.player_id = b.player_id and st.season = b.season and st.game_type = b.game_type
 left join {{ ref('agg_skater_usage') }} u
     on u.player_id = b.player_id and u.season = b.season and u.game_type = b.game_type

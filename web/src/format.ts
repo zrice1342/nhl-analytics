@@ -33,3 +33,6 @@ export const share = (forValue: number | null, againstValue: number | null) => p
 
 /** 0.9123 -> ".912", the way save percentage is always written */
 export const svPct = (v: number | null) => (v === null ? DASH : v.toFixed(3).replace(/^0/, ''))
+
+/** a current run: +5 -> "5 straight" (point streak), -3 -> "3 without" (drought) */
+export const pointRun = (n: number | null) => (n === null ? DASH : n > 0 ? `${n} straight` : `${-n} without`)

@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
     pool.close()
 
 
-app = FastAPI(title="NHL Analytics API", lifespan=lifespan)
+app = FastAPI(title="HockeygDB API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.environ.get("API_CORS_ORIGINS", "http://localhost:5173").split(","),

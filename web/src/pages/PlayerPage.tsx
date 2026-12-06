@@ -10,6 +10,8 @@ import PlayerGameLog from '../components/PlayerGameLog'
 import PlayerLinemates from '../components/PlayerLinemates'
 import PlayerPercentiles from '../components/PlayerPercentiles'
 import PlayerWowy from '../components/PlayerWowy'
+import PlayerScoringTrend from '../components/PlayerScoringTrend'
+import PlayerGoalsXgChart from '../components/PlayerGoalsXgChart'
 import PlayerSeasonCard from '../components/PlayerSeasonCard'
 import PlayerSituations from '../components/PlayerSituations'
 import PlayerShotMap from '../components/PlayerShotMap'
@@ -85,7 +87,7 @@ export default function PlayerPage() {
           </div>
           <div className="flex items-center gap-3">
             <Link
-              to={{ pathname: '/compare', search: `${search ? `${search}&` : '?'}a=${id}` }}
+              to={{ pathname: '/compare', search: `${search ? `${search}&` : '?'}p=${id}` }}
               className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Compare
@@ -113,12 +115,14 @@ export default function PlayerPage() {
               <PlayerShotMap playerId={id} scope={scope} />
               <PlayerXgfChart playerId={id} scope={scope} />
             </div>
+            <PlayerScoringTrend playerId={id} scope={scope} />
+            <PlayerGoalsXgChart playerId={id} scope={scope} />
           </>
         )}
         {!goalie && tab === 'linemates' && (
           <>
             <PlayerLinemates playerId={id} scope={scope} />
-            <PlayerWowy playerId={id} scope={scope} />
+            <PlayerWowy playerId={id} playerName={player.player_name} scope={scope} />
           </>
         )}
         {!goalie && tab === 'games' && <PlayerGameLog playerId={id} scope={scope} />}

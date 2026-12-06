@@ -87,7 +87,7 @@ export default function TeamSpecialTeams({ teamId, scope, season }: Props) {
           <StatGrid title="Power play & penalty kill" stats={summaryStats(teams, league)} row={season} />
         </Card>
       )}
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6">
         <Card
           flush
           title="Power-play units"

@@ -111,6 +111,7 @@ def list_player_games(player_id: int, season: Season, game_type: GameType = 2) -
                 s.assists,
                 s.points,
                 s.shots_on_goal,
+                coalesce(x.ixg, 0)  as ixg,
                 s.toi_seconds,
                 o.cf_5v5,
                 o.ca_5v5,
@@ -120,6 +121,13 @@ def list_player_games(player_id: int, season: Season, game_type: GameType = 2) -
             from analytics_marts.fct_skater_game_stats s
             left join analytics_marts.fct_skater_game_on_ice o
                 on o.game_id = s.game_id and o.player_id = s.player_id
+            -- his expected goals per game, for the goals-vs-ixG trend
+            left join (
+                select game_id, sum(xg) as ixg
+                from analytics_marts.fct_shots_xg
+                where shooter_player_id = %s and season = %s and game_type = %s
+                group by game_id
+            ) x on x.game_id = s.game_id
             join analytics_marts.dim_teams t   on t.team_id   = s.team_id
             join analytics_marts.dim_teams opp on opp.team_id = s.opponent_team_id
             where s.player_id = %s
@@ -127,7 +135,7 @@ def list_player_games(player_id: int, season: Season, game_type: GameType = 2) -
               and s.game_type = %s
             order by s.game_date, s.game_id
             """,
-            (player_id, season, game_type),
+            (player_id, season, game_type, player_id, season, game_type),
         ).fetchall()
 
 
