@@ -55,7 +55,9 @@ export default function PageHero({ title, eyebrow, subtitle, actions, media, acc
           </div>
           {actions}
         </div>
-        {children && <div className="mt-6">{children}</div>}
+        {/* the row under the title (highlight cards, the compare picker) always takes a
+            card's height, so every listing page's banner is the same size */}
+        {children && <div className="mt-6 min-h-[5.75rem]">{children}</div>}
       </div>
     </section>
   )

@@ -11,7 +11,7 @@ export default function LeaderboardPage() {
       <PageHero
         eyebrow={`${seasonLabel(scope.season)} ${scope.gameType === 3 ? 'playoffs' : 'regular season'}`}
         title="Skaters"
-        subtitle="Box score and 5v5 on-ice stats. Click a column to sort; click again to reverse. Hover underlined headers for definitions."
+        subtitle="Box score and 5v5 on-ice stats. Click a column to sort; hover underlined headers for definitions."
       >
         <SkaterHighlights />
       </PageHero>

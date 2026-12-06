@@ -10,9 +10,10 @@ import { defaultGoalieMinGp, scaledFloor, seasonProgress } from '../seasons'
 import HighlightCard, { HighlightSkeleton } from './HighlightCard'
 
 function Row({ children }: { children: ReactNode }) {
-  // phones: one swipeable row (cards snap into place); wider screens: a grid
+  // phones and tablets: one swipeable row (cards snap into place); laptops: four across.
+  // never a 2x2 grid, so every page's banner keeps the height of one card row
   return (
-    <div className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4`}>
+    <div className={`-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0`}>
       {children}
     </div>
   )

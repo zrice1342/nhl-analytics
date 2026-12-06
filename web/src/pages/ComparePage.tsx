@@ -136,24 +136,35 @@ export default function ComparePage() {
       <PageHero
         eyebrow={`${seasonLabel(scope.season)} ${scope.gameType === 3 ? 'playoffs' : 'regular season'}`}
         title="Compare"
-        subtitle={`Percentile ranks: each player against his own position group. 100 = best; the top rank in each row is bold. Up to ${MAX_PLAYERS} players.`}
-        actions={<ScopeControls />}
-      />
-
-      <section className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-        {canAdd && (
-          <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-5 py-4">
-            <div className="w-full sm:w-72">
+        subtitle="Percentile ranks within each player’s position group: 100 = best; the top rank in each row is bold."
+      >
+        {/* the picker sits in the banner, in a panel the size of the other pages' cards;
+            one row at every width, so the banner never grows on a phone (mb-1 matches
+            the card row's phone padding) */}
+        <div className="mb-1 flex h-[5.75rem] items-center gap-4 rounded-xl lg:mb-0 bg-white/[0.06] px-4 ring-1 ring-white/10">
+          {canAdd ? (
+            <div className="min-w-0 flex-1 text-slate-900 sm:max-w-80">
               <PlayerSearch
                 placeholder={ids.length === 0 ? 'Pick a player…' : 'Add a player…'}
                 onSelect={(p) => setIds([...ids, p.player_id])}
               />
             </div>
-            <span className="text-xs text-slate-500">
-              {ids.length} of {MAX_PLAYERS}
-            </span>
-          </div>
-        )}
+          ) : (
+            <span className="min-w-0 flex-1 text-sm text-slate-300 sm:flex-none">Remove a player (×) to add another.</span>
+          )}
+          <span className="shrink-0 whitespace-nowrap text-sm text-slate-300">
+            <span className="font-display text-2xl font-bold text-white">{ids.length}</span>
+            <span className="sm:hidden">/{MAX_PLAYERS}</span>
+            <span className="hidden sm:inline"> of {MAX_PLAYERS} players</span>
+          </span>
+        </div>
+      </PageHero>
+
+      <section className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+        {/* season controls in the toolbar, like the other listing pages */}
+        <div className="border-b border-slate-200 p-4">
+          <ScopeControls />
+        </div>
         {/* wide comparisons scroll sideways; the stat names stay put */}
         <div className="overflow-x-auto p-5">
           <div className="grid gap-x-5 gap-y-2" style={{ gridTemplateColumns: gridTemplate }}>

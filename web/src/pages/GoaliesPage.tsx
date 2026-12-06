@@ -12,7 +12,7 @@ export default function GoaliesPage() {
       <PageHero
         eyebrow={`${seasonLabel(scope.season)} ${scope.gameType === 3 ? 'playoffs' : 'regular season'}`}
         title="Goalies"
-        subtitle="GSAx (goals saved above expected) compares a goalie’s goals allowed with what an average goalie would allow on the same shots."
+        subtitle="GSAx (goals saved above expected): goals allowed vs. what an average goalie allows on the same shots."
       >
         <GoalieHighlights />
       </PageHero>

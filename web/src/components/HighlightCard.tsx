@@ -32,7 +32,7 @@ export default function HighlightCard({ label, value, note, name, team, playerId
   return (
     <Link
       to={{ pathname: to, search }}
-      className="group relative flex h-[5.75rem] min-w-[17rem] snap-start items-center gap-3 overflow-hidden rounded-xl sm:min-w-0 bg-white/[0.06] p-3 ring-1 ring-white/10 backdrop-blur transition hover:bg-white/[0.11] hover:ring-white/25"
+      className="group relative flex h-[5.75rem] min-w-[17rem] snap-start items-center gap-3 overflow-hidden rounded-xl lg:min-w-0 bg-white/[0.06] p-3 ring-1 ring-white/10 backdrop-blur transition hover:bg-white/[0.11] hover:ring-white/25"
     >
       {/* the team's colour as a thin left edge */}
       <span className="absolute inset-y-0 left-0 w-1" style={{ background: accent }} aria-hidden />
@@ -67,5 +67,5 @@ export default function HighlightCard({ label, value, note, name, team, playerId
 
 /** placeholder while the cards' data loads, so the header doesn't jump */
 export function HighlightSkeleton() {
-  return <div className="h-[5.75rem] min-w-[17rem] animate-pulse rounded-xl bg-white/[0.06] ring-1 ring-white/10 sm:min-w-0" />
+  return <div className="h-[5.75rem] min-w-[17rem] animate-pulse rounded-xl bg-white/[0.06] ring-1 ring-white/10 lg:min-w-0" />
 }
