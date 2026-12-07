@@ -36,6 +36,7 @@ load_dotenv()
 
 WAREHOUSE_URL = os.environ.get("WAREHOUSE_URL", "postgresql://nhl:nhl@127.0.0.1:5433/warehouse")
 FORMATS = ("og", "portrait")
+HEADSHOT_CACHE = Path(__file__).parent / ".cache" / "headshots"
 
 
 def render_all(out: Path) -> dict:
@@ -61,6 +62,12 @@ def render_all(out: Path) -> dict:
             for e in data.events(conn, season)
         ]
 
+    headshots = fetch_headshots(
+        sorted({row["headshot_url"] for *_, row, _, _ in entities if row.get("headshot_url")})
+    )
+    for *_, row, _, _ in entities:
+        row["headshot"] = headshots.get(row.get("headshot_url"))
+
     manifest = {"season": season, "as_of": as_of.isoformat()}
     for kind, entity_id, row, render, title in entities:
         headline = ""
@@ -85,6 +92,36 @@ def render_all(out: Path) -> dict:
     }
     print(f"rendered {counts} for {season} as of {as_of}")
     return manifest
+
+
+def fetch_headshots(urls: list[str]) -> dict[str, bytes]:
+    """The NHL headshots (transparent 336x336 PNGs), downloaded once and kept in
+    HEADSHOT_CACHE: a URL names the season, team and player, so a cached file never goes
+    stale. A missing photo isn't an error: that card draws the team disc instead."""
+    import httpx
+
+    HEADSHOT_CACHE.mkdir(parents=True, exist_ok=True)
+
+    def get(url: str) -> tuple[str, bytes | None]:
+        path = HEADSHOT_CACHE / url.split("://", 1)[-1].replace("/", "_")
+        if path.exists():
+            return url, path.read_bytes()
+        try:
+            r = client.get(url)
+            r.raise_for_status()
+        except httpx.HTTPError:
+            return url, None
+        path.write_bytes(r.content)
+        return url, r.content
+
+    with (
+        httpx.Client(timeout=20, follow_redirects=True) as client,
+        ThreadPoolExecutor(16) as pool,
+    ):
+        got = dict(pool.map(get, urls))
+    missing = sum(1 for v in got.values() if v is None)
+    print(f"headshots: {len(got) - missing} of {len(got)}")
+    return {url: png for url, png in got.items() if png is not None}
 
 
 def _who(e: dict) -> str:

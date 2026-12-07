@@ -96,6 +96,23 @@ for p in PLAYERS:
     p.update(season=20262027, as_of=AS_OF)
 
 
+def fake_headshot() -> bytes:
+    """A stand-in for an NHL headshot: a transparent PNG with a head and shoulders."""
+    from PIL import ImageDraw
+
+    img = Image.new("RGBA", (336, 336), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse((118, 60, 218, 180), fill=(224, 184, 150, 255))
+    d.rounded_rectangle((60, 190, 276, 336), radius=60, fill=(252, 76, 2, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+# McDavid's card has a photo; the others draw the team disc, as when a photo is missing
+PLAYERS[0]["headshot"] = fake_headshot()
+
+
 def event(event_id, change_type, direction, metric, before, after, text, series=(), **over):
     e = {
         "event_id": event_id, "entity_type": "player", "entity_name": "Jake McCabe",

@@ -6,8 +6,10 @@
     footer     the page's URL and the site name
 
 Two formats: "og" (1200x630, the link preview) and "portrait" (1080x1350, the download).
-Rules for every card: no logos or headshots (team abbreviation and colour only), no text
-under 24px on the 1200x630 canvas, about 25 words at most outside numbers and labels.
+The top right holds the badge: the player's NHL headshot on a disc of his team's colour
+(with a team chip), or the team's abbreviation on that disc; the team colour also washes
+in behind it. No team logos (the NHL serves them only as SVG). Rules for every card: no
+text under 24px on the 1200x630 canvas, about 25 words at most outside numbers and labels.
 """
 
 import re
@@ -29,6 +31,7 @@ from cards.draw import (
     ordinal,
     signed,
     team_accent,
+    team_glow,
 )
 
 SITE = "hockeygdb.com"
@@ -44,11 +47,14 @@ class Format:
     head_lines: int
     label: int  # chart labels and values
     foot: int
+    badge: int  # the headshot / team disc's radius
 
 
 FORMATS = {
-    "og": Format(1200, 630, pad=56, top=26, head=54, head_lines=2, label=26, foot=24),
-    "portrait": Format(1080, 1350, pad=72, top=34, head=80, head_lines=4, label=34, foot=30),
+    "og": Format(1200, 630, pad=56, top=26, head=54, head_lines=2, label=26, foot=24, badge=76),
+    "portrait": Format(
+        1080, 1350, pad=72, top=34, head=80, head_lines=4, label=34, foot=30, badge=116
+    ),
 }
 
 
@@ -60,27 +66,55 @@ def as_of_label(d: date) -> str:
     return f"as of {d:%b} {d.day}, {d.year}"
 
 
-def frame(fmt: Format, accent, top_line: str, headline: str, footer: str) -> tuple[Canvas, tuple]:
-    """Background, accent edge, top line, headline and footer. Returns the canvas and the
-    box left for the chart."""
+def frame(
+    fmt: Format,
+    abbrev: str,
+    top_line: str,
+    headline: str,
+    footer: str,
+    headshot: bytes | None = None,
+) -> tuple[Canvas, tuple]:
+    """Background in the team's colours, the badge (headshot or team), top line, headline
+    and footer. Returns the canvas and the box left for the chart."""
     c = Canvas(fmt.width, fmt.height)
     p = fmt.pad
+    accent = team_accent(abbrev)
+    # the team's colour washes in from the top right, behind the badge
+    radius = fmt.badge
+    bx, by = fmt.width - p - radius, p - 8 + radius
+    c.glow((bx, by), fmt.width * 0.62, team_glow(abbrev))
     edge = 12 if fmt.width < 1100 or fmt.height < 700 else 14
     c.rect((0, 0, edge, fmt.height), accent)
+    c.badge((bx, by), radius, abbrev, headshot)
+    badge_bottom = by + radius + round(fmt.label * 0.5)
+    full = fmt.width - 2 * p
+    beside = full - 2 * radius - round(fmt.label * 1.2)
 
     top_font = font("body_semi", fmt.top)
     y = p - 8
     # the top line wraps on the narrow portrait (long names, a full record)
-    for line in c.wrap(top_line, top_font, fmt.width - 2 * p)[:2]:
+    for line in c.wrap(top_line, top_font, beside)[:2]:
         c.text((p, y), line, top_font, SLATE_300)
         y += round(fmt.top * 1.3)
-    head_font = font("display", fmt.head)
-    lines = c.wrap(headline, head_font, fmt.width - 2 * p)[: fmt.head_lines]
-    line_h = round(fmt.head * 1.06)
     y += round(fmt.top * 0.4)
-    for line in lines:
+
+    # the headline: lines level with the badge are narrower; a long one steps down in
+    # size rather than losing words
+    for size in (fmt.head, round(fmt.head * 0.9), round(fmt.head * 0.8)):
+        head_font = font("display", size)
+        line_h = round(size * 1.06)
+        y_start = y
+
+        def width(i: int, y_start=y_start, line_h=line_h) -> float:
+            return beside if y_start + i * line_h < badge_bottom else full
+
+        lines = c.wrap(headline, head_font, width)
+        if len(lines) <= fmt.head_lines:
+            break
+    for line in lines[: fmt.head_lines]:
         c.text((p, y), line, head_font, WHITE)
         y += line_h
+    y = max(y, badge_bottom - round(fmt.head * 0.45))
 
     # footer: the page's URL left, the site name right ("g" in the site's sky blue)
     fy = fmt.height - p + 12
@@ -250,7 +284,7 @@ def team_card(t: dict, fmt_name: str) -> tuple[bytes, str]:
     fmt = FORMATS[fmt_name]
     headline = team_headline(t)
     top = f"{t['abbrev']} · {season_label(t['season'])} · {t['gp']} GP · {as_of_label(t['as_of'])}"
-    c, box = frame(fmt, team_accent(t["abbrev"]), top, headline, f"{SITE}/teams/{t['team_id']}")
+    c, box = frame(fmt, t["abbrev"], top, headline, f"{SITE}/teams/{t['team_id']}")
     rows = [Row(label, t[key], note=ordinal(t["ranks"][key])) for key, label, _ in TEAM_PARTS]
     # own goals and the like, as on the team page: only when they exist
     if abs(t["gd_unexplained"]) >= 0.05:
@@ -293,7 +327,7 @@ def goalie_card(g: dict, fmt_name: str) -> tuple[bytes, str]:
     )
     headline = goalie_headline(g)
     c, (x0, y0, x1, y1) = frame(
-        fmt, team_accent(g["abbrev"]), top, headline, f"{SITE}/players/{g['player_id']}"
+        fmt, g["abbrev"], top, headline, f"{SITE}/players/{g['player_id']}", g.get("headshot")
     )
 
     rows = [
@@ -445,7 +479,7 @@ def player_card(p: dict, fmt_name: str) -> tuple[bytes, str]:
         f"{games} · {as_of_label(p['as_of'])}"
     )
     footer = f"{caption} · {SITE}/players/{p['player_id']}"
-    c, box = frame(fmt, team_accent(p["abbrev"]), top, headline, footer)
+    c, box = frame(fmt, p["abbrev"], top, headline, footer, p.get("headshot"))
     sustainable = b["sustainable_points"] + b["en_points"]
     waterfall(c, box, rows, fmt, zoom=True, marker=("Sustainable", sustainable))
     return c.png(), headline
@@ -533,7 +567,9 @@ def event_card(e: dict, fmt_name: str) -> tuple[bytes, str]:
         else short_day(e["first_seen"])
     )
     footer = f"{span} · {SITE}/events/{e['event_id']}"
-    c, (x0, y0, x1, y1) = frame(fmt, team_accent(e["team_abbrev"] or ""), top, headline, footer)
+    c, (x0, y0, x1, y1) = frame(
+        fmt, e["team_abbrev"] or "", top, headline, footer, e.get("headshot")
+    )
 
     label_f = font("body", fmt.label)
     rare = e["rarity_pct"] is not None and e["change_type"] in RATED

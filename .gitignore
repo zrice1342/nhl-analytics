@@ -6,3 +6,4 @@ raw/
 .user.yml
 raw_*.json
 cards/out/
+cards/.cache/

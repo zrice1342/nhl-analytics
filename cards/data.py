@@ -61,7 +61,7 @@ def teams(conn, season: int, as_of) -> list[dict]:
 def goalies(conn, season: int, as_of) -> list[dict]:
     rows = conn.execute(
         """
-        select g.player_id, p.full_name as name, t.abbrev,
+        select g.player_id, p.full_name as name, t.abbrev, p.headshot_url,
                g.gp, g.starts, g.wins, g.losses, g.ot_losses, g.gsax, g.xga_per60,
                g.gsax_low, g.gsax_med, g.gsax_high,
                g.fenwick_against_low as fa_low, g.fenwick_against_med as fa_med,
@@ -114,7 +114,7 @@ def players(conn, season: int, as_of) -> list[dict]:
     rows = conn.execute(
         """
         select distinct on (b.player_id)
-            b.player_id, p.full_name as name, p.position, t.abbrev, b.*
+            b.player_id, p.full_name as name, p.position, t.abbrev, p.headshot_url, b.*
         from analytics_marts.agg_skater_scoring_breakdown b
         join analytics_marts.dim_players p using (player_id)
         join analytics_marts.dim_teams t on t.team_id = p.current_team_id
@@ -131,6 +131,7 @@ def players(conn, season: int, as_of) -> list[dict]:
                 "name": r["name"],
                 "position": r["position"],
                 "abbrev": r["abbrev"],
+                "headshot_url": r["headshot_url"],
                 "season": season,
                 "as_of": as_of,
                 "breakdown": r,
@@ -149,8 +150,10 @@ def events(conn, season: int) -> list[dict]:
         """
         select e.event_id, e.entity_type, e.entity_name, e.team_abbrev, e.season,
                e.change_type, e.direction, e.metric, e.before, e.after, e.rarity_pct,
-               e.first_seen, e.window_start, e.card_text, e.detail
+               e.first_seen, e.window_start, e.card_text, e.detail, p.headshot_url
         from analytics_marts.fct_change_events e
+        left join analytics_marts.dim_players p
+            on e.entity_type = 'player' and p.player_id = e.entity_id
         where e.season = %(season)s
           and e.first_seen > (select max(last_seen) from analytics_marts.fct_change_events
                               where season = %(season)s) - %(days)s

@@ -9,7 +9,7 @@ import re
 from functools import cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 FONTS = Path(__file__).parent / "fonts"
 TEAMS_TS = Path(__file__).resolve().parents[1] / "web" / "src" / "teams.ts"
@@ -51,18 +51,38 @@ def hex_rgb(value: str) -> tuple[int, int, int]:
 
 
 @cache
-def team_accents() -> dict[str, tuple[int, int, int]]:
-    """Each team's accent colour (bright enough for the navy background), read from the
-    website's teams.ts so there is one list of team colours."""
+def team_colors() -> dict[str, tuple[tuple[int, int, int], tuple[int, int, int]]]:
+    """Each team's (main colour, accent), read from the website's teams.ts so there is one
+    list of team colours. The accent is bright enough to read on the navy background."""
     text = TEAMS_TS.read_text(encoding="utf-8")
     return {
-        abbrev: hex_rgb(accent)
-        for abbrev, accent in re.findall(r"(\w{3}): \{ color: '#\w+', accent: '(#\w+)' \}", text)
+        abbrev: (hex_rgb(color), hex_rgb(accent))
+        for abbrev, color, accent in re.findall(
+            r"(\w{3}): \{ color: '(#\w+)', accent: '(#\w+)' \}", text
+        )
     }
 
 
 def team_accent(abbrev: str) -> tuple[int, int, int]:
-    return team_accents().get(abbrev, SKY)
+    return team_colors().get(abbrev, (NAVY_LIGHT, SKY))[1]
+
+
+def team_color(abbrev: str) -> tuple[int, int, int]:
+    return team_colors().get(abbrev, ((51, 65, 85), SKY))[0]
+
+
+def team_glow(abbrev: str) -> tuple[int, int, int]:
+    """The colour of the background wash: the team's main colour, or its accent when the
+    main one is too dark to show on navy (Leafs, Oilers, Kraken)."""
+    color = team_color(abbrev)
+    r, g, b = (c / 255 for c in color)
+    return color if 0.299 * r + 0.587 * g + 0.114 * b > 0.22 else team_accent(abbrev)
+
+
+def ink_on(rgb) -> tuple[int, int, int]:
+    """White or navy text, whichever reads on this colour (Nashville gold, Leafs navy)."""
+    r, g, b = (c / 255 for c in rgb)
+    return NAVY if 0.299 * r + 0.587 * g + 0.114 * b > 0.6 else WHITE
 
 
 class Canvas:
@@ -78,13 +98,15 @@ class Canvas:
     def text_width(self, s: str, f) -> float:
         return self.d.textlength(s, font=f)
 
-    def wrap(self, s: str, f, width: float) -> list[str]:
-        """Greedy word wrap to a pixel width."""
+    def wrap(self, s: str, f, width) -> list[str]:
+        """Greedy word wrap to a pixel width, or to width(i) for line i (lines beside the
+        badge are narrower than the ones below it)."""
         lines: list[str] = []
         line = ""
         for word in s.split():
             trial = f"{line} {word}".strip()
-            if line and self.text_width(trial, f) > width:
+            w = width(len(lines)) if callable(width) else width
+            if line and self.text_width(trial, f) > w:
                 lines.append(line)
                 line = word
             else:
@@ -120,10 +142,63 @@ class Canvas:
             self.d.line((x, y, x, min(y + dash, y1)), fill=fill, width=width)
             y += dash * 1.8
 
+    def glow(self, center, radius: float, color, strength: float = 0.32) -> None:
+        """A soft round wash of the team colour fading into the navy."""
+        size = round(radius * 2)
+        mask = Image.radial_gradient("L").resize((size, size), Image.Resampling.BILINEAR)
+        # radial_gradient is 0 at the centre and 181 at the middle of each side (255 in
+        # the corners): fade to nothing by the side, eased so there is no visible rim
+        mask = mask.point(lambda v: round(255 * strength * max(0.0, 1 - v / 181) ** 2))
+        layer = Image.new("RGB", (size, size), color)
+        cx, cy = center
+        self.img.paste(layer, (round(cx - radius), round(cy - radius)), mask)
+
+    def badge(self, center, radius: int, abbrev: str, headshot: bytes | None = None) -> None:
+        """The card's who: the player's headshot on a disc of his team's colour with a
+        small team chip, or (teams, no headshot) the team abbreviation on that disc. Drawn
+        4x and scaled down for smooth edges."""
+        s = 4
+        r = radius * s
+        ring = max(3, round(radius * 0.06)) * s
+        color, accent = team_color(abbrev), team_accent(abbrev)
+        chip_r = round(r * 0.34) if headshot else 0
+        # room around the disc for the chip, which hangs off its lower right
+        pad = chip_r // 2
+        size = 2 * r + pad
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.ellipse((0, 0, 2 * r - 1, 2 * r - 1), fill=accent)
+        d.ellipse((ring, ring, 2 * r - 1 - ring, 2 * r - 1 - ring), fill=color)
+
+        if headshot:
+            photo = Image.open(io.BytesIO(headshot)).convert("RGBA")
+            inner = 2 * (r - ring)
+            photo = photo.resize((inner, inner), Image.Resampling.LANCZOS)
+            circle = Image.new("L", (inner, inner), 0)
+            ImageDraw.Draw(circle).ellipse((0, 0, inner - 1, inner - 1), fill=255)
+            # the photo's own cut-out transparency, clipped to the circle
+            photo.putalpha(ImageChops.multiply(photo.getchannel("A"), circle))
+            img.alpha_composite(photo, (ring, ring))
+            # the team chip
+            cx = cy = round(2 * r * 0.86)
+            d.ellipse((cx - chip_r, cy - chip_r, cx + chip_r, cy + chip_r), fill=NAVY)
+            cr = chip_r - ring
+            d.ellipse((cx - cr, cy - cr, cx + cr, cy + cr), fill=color)
+            f = font("display", round(chip_r * 0.82))
+            d.text((cx, cy), abbrev, font=f, fill=ink_on(color), anchor="mm")
+        else:
+            f = font("display", round(r * 0.78))
+            d.text((r, r + r * 0.04), abbrev, font=f, fill=ink_on(color), anchor="mm")
+
+        img = img.resize((size // s, size // s), Image.Resampling.LANCZOS)
+        cx, cy = center
+        self.img.paste(img, (round(cx - radius), round(cy - radius)), img)
+
     def png(self) -> bytes:
         buf = io.BytesIO()
-        # no timestamps or other metadata: identical pixels -> identical bytes
-        self.img.save(buf, format="PNG", optimize=False, compress_level=9)
+        # no timestamps or other metadata: identical pixels -> identical bytes. Level 6:
+        # the team-colour wash makes level 9 a third slower for 3% smaller files
+        self.img.save(buf, format="PNG", optimize=False, compress_level=6)
         return buf.getvalue()
 
 
