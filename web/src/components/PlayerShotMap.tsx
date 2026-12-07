@@ -79,13 +79,6 @@ export default function PlayerShotMap({ playerId, scope }: { playerId: number; s
                     {`${zone.label}: ${z.shots} shots, ${z.goals} goals, ${z.xg.toFixed(1)} xG (${Math.round(share * 100)}% of his xG)`}
                   </title>
                 </rect>
-                <text
-                  x={zone.x + zone.w / 2} y={zone.y + zone.h / 2}
-                  textAnchor="middle" dominantBaseline="middle"
-                  fontSize={3} fill="#374151" pointerEvents="none"
-                >
-                  {Math.round(share * 100)}%
-                </text>
               </g>
             )
           })}
@@ -106,6 +99,26 @@ export default function PlayerShotMap({ playerId, scope }: { playerId: number; s
             <title>{`${s.game_date}: ${s.shot_type ?? 'unknown'}, ${(s.xg * 100).toFixed(1)}% xG${s.is_goal ? ', GOAL' : ''}`}</title>
           </circle>
         ))}
+
+        {/* zone shares on top of the dots, with a white halo so they stay readable */}
+        <g pointerEvents="none">
+          {(Object.keys(ZONES) as DrawnZone[]).map((key) => {
+            const zone = ZONES[key]
+            const z = stats[key] ?? { shots: 0, goals: 0, xg: 0 }
+            const share = totalXg === 0 ? 0 : z.xg / totalXg
+            return (
+              <text
+                key={key}
+                x={zone.x + zone.w / 2} y={zone.y + zone.h / 2}
+                textAnchor="middle" dominantBaseline="middle"
+                fontSize={3} fontWeight={600} fill="#1e293b"
+                stroke="#ffffff" strokeWidth={0.9} strokeLinejoin="round" paintOrder="stroke"
+              >
+                {Math.round(share * 100)}%
+              </text>
+            )
+          })}
+        </g>
       </svg>
       <p className="mt-3 text-xs leading-relaxed text-slate-500">
         <span className="text-red-600">●</span> goal · ○ no goal · dot size = xG · shading and % = share of his total xG by zone

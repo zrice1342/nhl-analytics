@@ -16,6 +16,7 @@ import TeamXgfChart from '../components/TeamXgfChart'
 import { seasonLabel } from '../seasons'
 import Tabs from '../components/Tabs'
 import PageHero from '../components/PageHero'
+import PageSkeleton from '../components/PageSkeleton'
 import TeamLogo from '../components/TeamLogo'
 import { teamColors } from '../teams'
 import { useScope, useScopeSearch } from '../hooks/useScope'
@@ -57,7 +58,7 @@ export default function TeamPage() {
     return <p className="text-slate-500">Team not found.</p>
   }
   if (error) return <p className="text-red-600">Failed to load team: {error.message}</p>
-  if (isPending) return <PageHero title="Loading…" />
+  if (isPending) return <PageSkeleton />
 
   const { accent } = teamColors(team.abbrev)
   const season = seasons?.find((s) => s.season === scope.season && s.game_type === scope.gameType)

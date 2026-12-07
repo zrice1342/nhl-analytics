@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { breakdownQuery } from '../api/queries'
 import type { Scope, ScoringBreakdown } from '../api/types'
 import {
+  actualLabel,
   actualTotal,
   baselineCaption,
   baselineLabel,
@@ -84,11 +85,16 @@ export default function PlayerScoringBreakdown({ playerId, scope }: { playerId: 
       <Waterfall
         start={{ label: baselineLabel(row, scope.season), value: baselineTotal(row) }}
         steps={breakdownBars(row)}
-        end={{ label: 'Actual points', value: actualTotal(row) }}
-        marker={{ label: 'Sustainable pace', value: sustainableTotal(row), description: GLOSSARY.bdSustainable }}
+        end={{ label: actualLabel(row), value: actualTotal(row), digits: 0 }}
+        marker={{
+          label: 'Sustainable',
+          value: sustainableTotal(row),
+          description: GLOSSARY.bdSustainable,
+          note: 'Sustainable pace: his points with average luck.',
+        }}
       />
       <p className="mt-2 text-xs text-slate-500">
-        Points {baselineCaption(row, scope.season)}, at his {row.gp} games. Striped bars are mostly luck.
+        Points {baselineCaption(row, scope.season)}, at his {row.gp} games. Striped parts are luck, not expected to last.
         {row.gp < row.gp_all &&
           ` Covers ${row.gp} of his ${row.gp_all} games: the NHL hasn’t published shift data for the rest.`}
       </p>

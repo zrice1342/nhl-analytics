@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getJson } from '../api/client'
 import { playerEventsQuery } from '../api/queries'
-import type { PlayerGame, Scope } from '../api/types'
-import { TONE_ARROW, changeTag, shortDate } from '../changes'
+import type { ChangeEvent, ChangeType, PlayerGame, Scope } from '../api/types'
+import { changeTag, shortDate } from '../changes'
 import { scopeParams } from '../hooks/useScope'
 import Card from './Card'
 
@@ -16,10 +16,42 @@ const METRICS: { id: Metric; label: string }[] = [
   { id: 'goals', label: 'Goals vs xG' },
 ]
 const XGF_WINDOW = 5
-const TONE_STROKE = { good: '#059669', bad: '#e11d48', neutral: '#64748b' }
+// the changes each view can explain
+const RELEVANT: Record<Metric, ChangeType[]> = {
+  xgf: ['role', 'lines', 'play'],
+  points: ['streak'],
+  goals: ['finishing'],
+}
+const MARKER = '#64748b'
+const DAY = 24 * 3600 * 1000
+// labels closer than this many days stack instead of overlapping
+const STACK_DAYS = 16
+const LABEL_H = 14
 
 const day = (iso: string) => new Date(`${iso}T12:00:00`).getTime()
 const dateTick = (t: number) => shortDate(new Date(t).toISOString().slice(0, 10))
+
+/** every two weeks from the first game */
+function fortnightTicks(first: number, last: number): number[] {
+  const ticks: number[] = []
+  for (let t = first; t <= last; t += 14 * DAY) ticks.push(t)
+  return ticks
+}
+
+/** each marker's label row: 0 at the top line, one row down per nearby earlier label */
+function stackLevels(events: ChangeEvent[]): Map<string, number> {
+  const levels = new Map<string, number>()
+  const placed: { t: number; level: number }[] = []
+  for (const e of [...events].sort((a, b) => a.first_seen.localeCompare(b.first_seen))) {
+    const t = day(e.first_seen)
+    const taken = new Set(placed.filter((p) => t - p.t < STACK_DAYS * DAY).map((p) => p.level))
+    let level = 0
+    while (taken.has(level)) level++
+    levels.set(e.event_id, level)
+    placed.push({ t, level })
+  }
+  return levels
+}
 
 interface Row {
   t: number
@@ -69,32 +101,36 @@ export default function PlayerTimeline({ playerId, scope }: { playerId: number; 
   })
   // changes are detected in the regular season only
   const { data: events } = useQuery({ ...playerEventsQuery(playerId, scope.season), enabled: scope.gameType === 2 })
+  const navigate = useNavigate()
   if (!games || games.length === 0) return null
 
   const pointsWindow = scope.gameType === 3 ? 4 : 10
   const seasonPpg = games.reduce((s, g) => s + g.points, 0) / games.length
   const data =
     metric === 'xgf' ? rollingXgf(games) : metric === 'points' ? rollingPoints(games, pointsWindow) : cumulativeGoals(games)
-  const first = data[0]?.t
-  const last = data.at(-1)?.t
-  // markers inside the drawn range only; the newest card first in the list
+  // one date axis for every view: first game to latest, so markers never move
+  const first = day(games[0].game_date)
+  const last = Math.max(day(games[games.length - 1].game_date), first + DAY)
   const markers =
-    scope.gameType === 2 && first !== undefined && last !== undefined
-      ? (events ?? []).filter((e) => day(e.first_seen) >= first && day(e.first_seen) <= last)
+    scope.gameType === 2
+      ? (events ?? []).filter(
+          (e) => RELEVANT[metric].includes(e.change_type) && day(e.first_seen) >= first && day(e.first_seen) <= last,
+        )
       : []
+  const levels = stackLevels(markers)
+  const rows = Math.max(0, ...levels.values()) + (markers.length ? 1 : 0)
 
   const subtitle = {
     xgf: `Share of 5v5 expected goals while he's on the ice, rolling ${XGF_WINDOW} games. 50% is even.`,
     points: `Points per game, rolling ${pointsWindow} games. Dashed: his season average.`,
-    goals: 'Season-to-date goals against expected goals (ixG). Goals pulling above ixG means he is finishing better than his chances.',
+    goals: 'Season-to-date goals vs expected goals (ixG). Goals above ixG: finishing better than his chances.',
   }[metric]
 
   return (
-    <Card
-      title="Season timeline"
-      subtitle={subtitle}
-      actions={
-        <div className="flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="What the chart shows">
+    <Card title="Season timeline">
+      {/* the switch sits above the chart, in the same place in every view */}
+      <div className="mb-3 space-y-2">
+        <div className="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="What the chart shows">
           {METRICS.map((m) => (
             <button
               key={m.id}
@@ -109,19 +145,21 @@ export default function PlayerTimeline({ playerId, scope }: { playerId: number; 
             </button>
           ))}
         </div>
-      }
-    >
+        <p className="text-sm text-slate-500">{subtitle}</p>
+      </div>
       {data.length === 0 ? (
         <p className="text-sm text-slate-500">Not enough games yet.</p>
       ) : (
         <ResponsiveContainer width="100%" height={280}>
-          <LineChart data={data} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+          <LineChart data={data} margin={{ top: 10 + rows * LABEL_H, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#e2e8f0" vertical={false} />
             <XAxis
               dataKey="t"
               type="number"
               scale="time"
-              domain={['dataMin', 'dataMax']}
+              domain={[first, last]}
+              ticks={fortnightTicks(first, last)}
+              interval={0}
               tickFormatter={dateTick}
               tick={{ fontSize: 12, fill: '#64748b' }}
               tickLine={false}
@@ -140,15 +178,30 @@ export default function PlayerTimeline({ playerId, scope }: { playerId: number; 
             {metric === 'xgf' && <ReferenceLine y={50} stroke="#94a3b8" strokeDasharray="4 4" />}
             {metric === 'points' && <ReferenceLine y={seasonPpg} stroke="#94a3b8" strokeDasharray="4 4" />}
             {markers.map((e) => {
-              const { tone } = changeTag(e)
+              const t = day(e.first_seen)
+              const level = levels.get(e.event_id) ?? 0
+              // labels near the right edge run leftwards so they stay inside the chart
+              const anchor = t > first + (last - first) * 0.75 ? 'end' : 'start'
               return (
                 <ReferenceLine
                   key={e.event_id}
-                  x={day(e.first_seen)}
-                  stroke={TONE_STROKE[tone]}
-                  strokeOpacity={0.6}
+                  x={t}
+                  stroke={MARKER}
+                  strokeOpacity={0.7}
                   strokeDasharray="2 3"
-                  label={{ value: TONE_ARROW[tone], position: 'top', fontSize: 10, fill: TONE_STROKE[tone] }}
+                  label={(props: { viewBox?: { x?: number; y?: number } }) => (
+                    <text
+                      x={(props.viewBox?.x ?? 0) + (anchor === 'start' ? 3 : -3)}
+                      y={(props.viewBox?.y ?? 0) - 4 - (rows - 1 - level) * LABEL_H}
+                      textAnchor={anchor}
+                      fontSize={11}
+                      fill="#334155"
+                      className="cursor-pointer hover:underline"
+                      onClick={() => navigate(`/events/${e.event_id}`)}
+                    >
+                      {changeTag(e).label}, {shortDate(e.first_seen)}
+                    </text>
+                  )}
                 />
               )
             })}
@@ -190,23 +243,6 @@ export default function PlayerTimeline({ playerId, scope }: { playerId: number; 
             )}
           </LineChart>
         </ResponsiveContainer>
-      )}
-      {markers.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
-          {markers.map((e) => {
-            const { label, tone } = changeTag(e)
-            return (
-              <li key={e.event_id}>
-                <Link to={`/events/${e.event_id}`} className="hover:underline">
-                  <span style={{ color: TONE_STROKE[tone] }} aria-hidden>
-                    {TONE_ARROW[tone]}{' '}
-                  </span>
-                  {shortDate(e.first_seen)} {label}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
       )}
     </Card>
   )

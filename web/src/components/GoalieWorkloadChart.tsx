@@ -2,7 +2,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import {
   CartesianGrid,
-  LabelList,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -15,7 +14,9 @@ import { getJson } from '../api/client'
 import type { GoalieSeason } from '../api/types'
 import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
 import { defaultGoalieMinGp } from '../seasons'
+import { extremes, niceAxis } from '../chartAxis'
 import Card from './Card'
+import ScatterLabels from './ScatterLabels'
 
 interface Point {
   player_id: number
@@ -59,6 +60,9 @@ export default function GoalieWorkloadChart() {
   if (points.length === 0) return null
 
   const avgX = points.reduce((a, p) => a + p.x, 0) / points.length
+  const xAxis = niceAxis(Math.min(...points.map((p) => p.x)) - 0.05, Math.max(...points.map((p) => p.x)) + 0.05)
+  const yAxis = niceAxis(Math.min(...points.map((p) => p.y), 0) - 0.05, Math.max(...points.map((p) => p.y), 0) + 0.05)
+  const always = extremes(points, (p) => p.player_id, (p) => p.x, (p) => p.y)
 
   return (
     <Card
@@ -71,8 +75,9 @@ export default function GoalieWorkloadChart() {
           <XAxis
             type="number"
             dataKey="x"
-            domain={['dataMin - 0.1', 'dataMax + 0.1']}
-            tickFormatter={(v: number) => v.toFixed(1)}
+            domain={xAxis.domain}
+            ticks={xAxis.ticks}
+            tickFormatter={xAxis.format}
             tick={axisTick}
             tickLine={false}
             axisLine={{ stroke: '#cbd5e1' }}
@@ -82,15 +87,17 @@ export default function GoalieWorkloadChart() {
           <YAxis
             type="number"
             dataKey="y"
-            tickFormatter={(v: number) => v.toFixed(1)}
+            domain={yAxis.domain}
+            ticks={yAxis.ticks}
+            tickFormatter={yAxis.format}
             tick={axisTick}
             tickLine={false}
             axisLine={false}
             width={56}
             label={{ value: 'GSAx per 60 ↑', angle: -90, position: 'insideLeft', offset: 12, fontSize: 12, fill: '#64748b', style: { textAnchor: 'middle' } }}
           />
-          <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
-          <ReferenceLine x={avgX} stroke="#94a3b8" strokeDasharray="4 4" />
+          <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: 'As expected', position: 'insideBottomRight', fontSize: 11, fill: '#64748b' }} />
+          <ReferenceLine x={avgX} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: 'League avg', position: 'insideTopLeft', fontSize: 11, fill: '#64748b' }} />
           <Tooltip
             cursor={false}
             content={({ payload }) => {
@@ -121,8 +128,16 @@ export default function GoalieWorkloadChart() {
               navigate({ pathname: `/players/${g.player_id}`, search })
             }}
           >
-            <LabelList dataKey="label" position="top" offset={6} fontSize={10} fill="#475569" />
           </Scatter>
+          <ScatterLabels
+            points={points.map((p) => ({ key: p.player_id, x: p.x, y: p.y, label: p.label, priority: always.has(p.player_id) }))}
+            corners={{
+              topRight: 'Hard shots, saved more',
+              topLeft: 'Easy shots, saved more',
+              bottomRight: 'Hard shots, allowed more',
+              bottomLeft: 'Easy shots, allowed more',
+            }}
+          />
         </ScatterChart>
       </ResponsiveContainer>
     </Card>

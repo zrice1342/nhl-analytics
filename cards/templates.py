@@ -157,10 +157,11 @@ def nice_step(rough: float) -> float:
     return (1 if unit <= 1 else 2 if unit <= 2 else 5 if unit <= 5 else 10) * power
 
 
-def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, zoom=False, marker=None) -> None:
-    """Labels left, bars middle, values right. A total row's bar runs from the axis start;
-    a step's bar floats from the running total. marker = (label, value) draws a dashed
-    line across the rows with its label underneath."""
+def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, running=True, marker=None) -> None:
+    """Labels left, bars middle, values right, on an axis from 0. A total row's bar runs
+    from 0; a step's bar floats from the running total (running=False: every bar stands
+    on 0, for parts with no natural order). marker = (label, value) draws a dashed line
+    across the rows, labelled above them."""
     x0, y0, x1, y1 = box
     lab_f = font("body_semi", fmt.label)
     val_f = font("body_semi", fmt.label)
@@ -176,25 +177,22 @@ def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, zoom=False, marke
     bx0, bx1 = x0 + label_w + gap, x1 - value_w - gap
 
     # running totals and the axis
+    running_total = running
     ends, bases, running = [], [], 0.0
     for r in rows:
         if r.total:
             bases.append(None)
             running = r.value
+        elif not running_total:
+            bases.append(0.0)
         else:
             bases.append(running)
             running += r.value
-        ends.append(running if not r.total else r.value)
+        ends.append(r.value if r.total or not running_total else running)
     values = [*ends, *(b for b in bases if b is not None)]
     if marker:
         values.append(marker[1])
-    lo, hi = min(values), max(values)
-    if zoom:
-        step = nice_step((hi - min(lo, hi - 1)) / 3)
-        lo = max(0.0, (lo - 0.6 * (hi - lo)) // step * step)
-    else:
-        lo = min(lo, 0.0)
-    hi = max(hi, 0.0) if not zoom else hi
+    lo, hi = min(*values, 0.0), max(*values, 0.0)
     span = (hi - lo) or 1.0
 
     def x(v: float) -> float:
@@ -206,9 +204,9 @@ def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, zoom=False, marke
     bar_h = min(round(row_h * 0.52), round(fmt.label * 1.05))
 
     if lo < 0 < hi:
-        c.d.line((x(0), y0, x(0), y1 - marker_space), fill=SLATE_500, width=2)
+        c.d.line((x(0), y0 + marker_space, x(0), y1), fill=SLATE_500, width=2)
 
-    y = y0
+    y = y0 + marker_space
     for r, base, end in zip(rows, bases, ends, strict=True):
         h = row_h * (1.75 if r.sub else 1)
         cy = y + row_h / 2
@@ -220,7 +218,7 @@ def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, zoom=False, marke
         top, bottom = cy - bar_h / 2, cy + bar_h / 2
         radius = round(bar_h / 4)
         if r.total:
-            a, b = sorted((x(lo if zoom else 0), x(r.value)))
+            a, b = sorted((x(0), x(r.value)))
             c.rect((a, top, b, bottom), TOTAL, radius)
         else:
             colour = POSITIVE if r.value >= 0 else NEGATIVE
@@ -241,11 +239,11 @@ def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, zoom=False, marke
     if marker:
         label, value = marker
         mx = x(value)
-        c.dashed_vline(mx, y0, y - row_h * 0.1)
+        c.dashed_vline(mx, y0 + marker_space - fmt.label * 0.4, y - row_h * 0.1)
         text = f"{label} {value:.1f}"
         tw = c.text_width(text, note_f)
         tx = min(max(mx - tw / 2, bx0), x1 - tw)
-        c.text((tx, y + fmt.label * 0.35), text, note_f, SLATE_300, "lt")
+        c.text((tx, y0), text, note_f, SLATE_300, "lt")
 
 
 def _value_text(r: Row) -> str:
@@ -298,7 +296,8 @@ def team_card(t: dict, fmt_name: str) -> tuple[bytes, str]:
             digits=0,
         )
     )
-    waterfall(c, box, rows, fmt)
+    # each part stands on 0: they have mixed signs and no natural order
+    waterfall(c, box, rows, fmt, running=False)
     return c.png(), headline
 
 
@@ -314,7 +313,13 @@ def goalie_headline(g: dict) -> str:
     sign = 1 if g["gsax"] >= 0 else -1
     tier = max(("low", "med", "high"), key=lambda k: sign * g[f"gsax_{k}"])
     what = "it" if g["gsax"] >= 0 else "the shortfall"
-    return f"{head} Most of {what} on {TIER_NAMES[tier]} shots."
+    share = g[f"gsax_{tier}"] / g["gsax"] if g["gsax"] else 0
+    # "most" only when it is clearly most; exactly half of +13.2 is not
+    if share > 0.55:
+        return f"{head} Most of {what} on {TIER_NAMES[tier]} shots."
+    if share >= 0.45:
+        return f"{head} Half of {what} on {TIER_NAMES[tier]} shots."
+    return f"{head} The biggest part on {TIER_NAMES[tier]} shots."
 
 
 def goalie_card(g: dict, fmt_name: str) -> tuple[bytes, str]:
@@ -342,43 +347,64 @@ def goalie_card(g: dict, fmt_name: str) -> tuple[bytes, str]:
         waterfall(c, (x0, y0, split - 30, y1), rows, fmt)
         _goalie_starts(c, (split + 30, y0, x1, y1), g, fmt, body)
     else:
-        mid = y0 + (y1 - y0) * 0.52
+        mid = y0 + (y1 - y0) * 0.5
         waterfall(c, (x0, y0, x1, mid - 30), rows, fmt)
         _goalie_starts(c, (x0, mid + 20, x1, y1), g, fmt, body)
     return c.png(), headline
 
 
+# three steps a side: within half a goal of expected, within two, beyond two
+START_STEPS = ((0.5, 0.4), (2.0, 0.7), (float("inf"), 1.0))
+
+
+def start_colour(gsax: float) -> tuple[int, int, int]:
+    base = POSITIVE if gsax >= 0 else NEGATIVE
+    strength = next(s for limit, s in START_STEPS if abs(gsax) < limit)
+    return tuple(
+        round(b * strength + n * (1 - strength)) for b, n in zip(base, NAVY_LIGHT, strict=True)
+    )  # type: ignore[return-value]
+
+
 def _goalie_starts(c: Canvas, box, g: dict, fmt: Format, body) -> None:
-    """One square per start in date order, blue above expected, red below (darker = more),
-    really bad starts outlined; then QS / RBS and the workload line."""
+    """One square per start in date order, blue above expected, red below, in three steps
+    each (darker = bigger), really bad starts outlined; a legend; then QS / RBS and the
+    workload line."""
     x0, y0, x1, y1 = box
     starts = g["start_list"]
+    small = font("body", round(fmt.label * 0.92))
+    legend = c.wrap(
+        "Blue saved more than expected, red allowed more; darker = bigger", small, x1 - x0
+    )[:2]
+    work = c.wrap(
+        f"Faces {g['xga_per60']:.2f} xGA/60, {ordinal(g['xga_rank'])} hardest of {g['n_goalies']}",
+        body,
+        x1 - x0,
+    )
+    # the text under the squares, in label heights: gap, legend, gap, QS line, workload
+    text_h = 1.6 + 0.5 + 1.2 * len(legend) + 0.4 + 1.5 + 1.3 * len(work)
+
     cols = max(1, min(len(starts), 14 if fmt.width > fmt.height else 12))
     gap = 6
     size = min(
         (x1 - x0 - gap * (cols - 1)) / cols, fmt.label * (1.3 if fmt.width > fmt.height else 1.9)
     )
-    # a full season (60+ starts) must still fit above the two text lines
+    # a full season (60+ starts) must still fit above the text
     n_rows = max(1, (len(starts) + cols - 1) // cols)
-    room = (y1 - y0) - fmt.label * (1.6 + 0.6 + 1.5 + 2.6)
-    size = max(8, min(size, room / n_rows - gap))
-    c.text((x0, y0), "Start by start", font("body_semi", fmt.label), WHITE, "lt")
+    size = max(8, min(size, ((y1 - y0) - fmt.label * text_h) / n_rows - gap))
+    c.text((x0, y0), "Start by start, first to latest", font("body_semi", fmt.label), WHITE, "lt")
     sy = y0 + fmt.label * 1.6
     for i, (gsax, bad) in enumerate(starts):
         r, col = divmod(i, cols)
         bx = x0 + col * (size + gap)
         by = sy + r * (size + gap)
-        strength = min(abs(gsax) / 2.0, 1.0)
-        base = POSITIVE if gsax >= 0 else NEGATIVE
-        colour = tuple(
-            round(b * (0.35 + 0.65 * strength) + n * (0.65 - 0.65 * strength))
-            for b, n in zip(base, NAVY_LIGHT, strict=True)
-        )
-        c.rect((bx, by, bx + size, by + size), colour, 4)
+        c.rect((bx, by, bx + size, by + size), start_colour(gsax), 4)
         if bad:
             c.d.rounded_rectangle((bx, by, bx + size, by + size), radius=4, outline=WHITE, width=3)
-    rows_used = (len(starts) + cols - 1) // cols
-    ty = sy + rows_used * (size + gap) + fmt.label * 0.6
+    ty = sy + n_rows * (size + gap) + fmt.label * 0.5
+    for line in legend:
+        c.text((x0, ty), line, small, SLATE_400, "lt")
+        ty += fmt.label * 1.2
+    ty += fmt.label * 0.4
     c.text(
         (x0, ty),
         f"QS {g['quality_starts']}/{g['starts']} · RBS {g['really_bad_starts']}",
@@ -387,10 +413,7 @@ def _goalie_starts(c: Canvas, box, g: dict, fmt: Format, body) -> None:
         "lt",
     )
     ty += fmt.label * 1.5
-    work = (
-        f"Faces {g['xga_per60']:.2f} xGA/60, {ordinal(g['xga_rank'])} hardest of {g['n_goalies']}"
-    )
-    for line in c.wrap(work, body, x1 - x0):
+    for line in work:
         c.text((x0, ty), line, body, SLATE_300, "lt")
         ty += fmt.label * 1.3
 
@@ -415,7 +438,9 @@ def player_rows(b: dict, baseline_label: str) -> list[Row]:
     ]
     if abs(b["contrib_en"]) >= 0.05:
         rows.append(Row("Empty-net points", b["contrib_en"]))
-    rows.append(Row("Actual points", b["actual_points"] + b["en_points"], total=True))
+    # partial coverage (games without NHL shift data) is stated where the number is
+    actual = "Actual points" if b["gp"] == b["gp_all"] else f"Actual points ({b['gp']} GP)"
+    rows.append(Row(actual, b["actual_points"] + b["en_points"], total=True, digits=0))
     return rows
 
 
@@ -443,11 +468,12 @@ def player_headline(b: dict, rows: list[Row]) -> str:
         if b["baseline_type"] == "normal"
         else f"an average {'forward' if b['position_group'] == 'F' else 'defenceman'}’s pace"
     )
+    games = f"In {b['gp']} of {b['gp_all']} games: " if b["gp"] < b["gp_all"] else ""
     if abs(delta) < 0.5:
-        return f"Right on {pace}."
+        return f"{games}Right on {pace}."
     direction = "above" if delta > 0 else "below"
     same_way = [r for r in rows[1:-1] if (r.value > 0) == (delta > 0) and r.value != 0]
-    head = f"{_fmt(delta)} points {direction} {pace}"
+    head = f"{games}{_fmt(delta)} points {direction} {pace}"
     if not same_way:
         return f"{head}."
     top = max(same_way, key=lambda r: abs(r.value))
@@ -481,7 +507,7 @@ def player_card(p: dict, fmt_name: str) -> tuple[bytes, str]:
     footer = f"{caption} · {SITE}/players/{p['player_id']}"
     c, box = frame(fmt, p["abbrev"], top, headline, footer, p.get("headshot"))
     sustainable = b["sustainable_points"] + b["en_points"]
-    waterfall(c, box, rows, fmt, zoom=True, marker=("Sustainable", sustainable))
+    waterfall(c, box, rows, fmt, marker=("Sustainable", sustainable))
     return c.png(), headline
 
 

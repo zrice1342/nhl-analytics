@@ -13,10 +13,11 @@ const Y_BINS = Array.from({ length: 18 }, (_, i) => -45 + 5 * i) // -45..40
 const SIGMA_BINS = 1.5 // Gaussian smoothing, 7.5 ft: ~3,000 shots a season supports a density, not raw 5 ft cells
 const RADIUS = 3
 
-// Diverging pair from the validated palette: blue = fewer shots than league average, red = more
+// The site's diverging pair, by what is good for this team: blue = better than league,
+// red = worse. More shots taken is good (offence); more shots allowed is bad (defence).
 const NEUTRAL = [0xef, 0xef, 0xef]
-const MORE = [0xec, 0x46, 0x47]
-const FEWER = [0x1b, 0x64, 0xbe]
+const BETTER = [0x2f, 0x6f, 0xc6]
+const WORSE = [0xe0, 0x48, 0x4e]
 
 type Grid = number[][] // [xIndex][yIndex]
 
@@ -53,15 +54,31 @@ function smooth(grid: Grid): Grid {
 const perHour = (grid: Grid, seconds: number) => grid.map((row) => row.map((v) => (3600 * v) / seconds))
 
 function color(t: number) {
-  // t in [-1, 1]: linear blend from the neutral gray toward one pole
-  const pole = t > 0 ? MORE : FEWER
+  // t in [-1, 1], positive = better for the team: linear blend from gray toward one pole
+  const pole = t > 0 ? BETTER : WORSE
   const k = Math.min(1, Math.abs(t))
   const [r, g, b] = NEUTRAL.map((n, idx) => Math.round(n + (pole[idx] - n) * k))
   return `rgb(${r}, ${g}, ${b})`
 }
 
-function RinkMap({ title, diff, team, league, scale }: { title: string; diff: Grid; team: Grid; league: Grid; scale: number }) {
+function RinkMap({
+  title,
+  diff,
+  team,
+  league,
+  scale,
+  moreIsBetter,
+}: {
+  title: string
+  diff: Grid
+  team: Grid
+  league: Grid
+  scale: number
+  /** offence: more shots than league is good; defence: more allowed is bad */
+  moreIsBetter: boolean
+}) {
   const clipId = useId()
+  const sign = moreIsBetter ? 1 : -1
   return (
     <figure>
       <figcaption className="mb-2 text-sm font-medium text-slate-700">{title}</figcaption>
@@ -83,7 +100,7 @@ function RinkMap({ title, diff, team, league, scale }: { title: string; diff: Gr
                   y={toScreenY(x + 5)}
                   width={5}
                   height={5}
-                  fill={color(diff[i][j] / scale)}
+                  fill={color((sign * diff[i][j]) / scale)}
                 >
                   <title>
                     {`${team[i][j].toFixed(2)} vs league ${league[i][j].toFixed(2)} shots/60 here (${rel >= 0 ? '+' : ''}${Math.round(rel * 100)}%)`}
@@ -95,6 +112,17 @@ function RinkMap({ title, diff, team, league, scale }: { title: string; diff: Gr
         </g>
         <Rink />
       </svg>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+        <span>{moreIsBetter ? 'Fewer shots than league' : 'Fewer allowed than league'}</span>
+        <span
+          className="h-2.5 w-24 rounded-full"
+          style={{
+            background: `linear-gradient(to right, ${color(-sign)}, ${color(0)}, ${color(sign)})`,
+          }}
+          aria-hidden
+        />
+        <span>{moreIsBetter ? 'More shots' : 'More allowed'}</span>
+      </div>
     </figure>
   )
 }
@@ -132,19 +160,20 @@ export default function TeamShotMap({ teamId, scope }: { teamId: number; scope: 
       }`}
     >
       <div className="grid gap-6 sm:grid-cols-2">
-        <RinkMap title="Offence: where they shoot from" diff={diffFor} team={forRate} league={league} scale={scale} />
-        <RinkMap title="Defence: where opponents shoot from" diff={diffAgainst} team={againstRate} league={league} scale={scale} />
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-        <span>Fewer shots than league</span>
-        <span
-          className="h-2.5 w-40 rounded-full"
-          style={{ background: `linear-gradient(to right, ${color(-1)}, ${color(0)}, ${color(1)})` }}
-          aria-hidden
+        <RinkMap title="Offence: where they shoot from" diff={diffFor} team={forRate} league={league} scale={scale} moreIsBetter />
+        <RinkMap
+          title="Defence: where opponents shoot from"
+          diff={diffAgainst}
+          team={againstRate}
+          league={league}
+          scale={scale}
+          moreIsBetter={false}
         />
-        <span>More shots than league</span>
-        <span className="text-slate-400">· hover a spot for exact rates · coordinates are recorded by arena scorers, so some rink bias remains</span>
       </div>
+      <p className="mt-4 text-xs text-slate-500">
+        Blue is better than league, red is worse: on offence that means more shots, on defence fewer allowed. Hover a
+        spot for exact rates. Coordinates are recorded by arena scorers, so some rink bias remains.
+      </p>
     </Card>
   )
 }

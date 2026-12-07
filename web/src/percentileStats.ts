@@ -12,7 +12,7 @@ export interface PercentileStatInfo {
 
 export const PERCENTILE_STATS: Record<string, PercentileStatInfo> = {
   // skaters
-  impact_total: { label: 'Goals above average', group: 'Value', description: GLOSSARY.impactTotal, format: (v) => signed(v) },
+  impact_total: { label: 'Goals above avg', group: 'Value', description: GLOSSARY.impactTotal, format: (v) => signed(v) },
   points_per60_5v5: { label: '5v5 points/60', group: 'Offence', description: GLOSSARY.pointsPer60_5v5, format: (v) => dec(v) },
   primary_assists_per60_5v5: { label: '5v5 A1/60', group: 'Offence', description: GLOSSARY.a1Per60, format: (v) => dec(v) },
   ixg_per60: { label: 'ixG/60', group: 'Offence', description: GLOSSARY.sitIxgPer60, format: (v) => dec(v) },

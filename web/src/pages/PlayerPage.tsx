@@ -20,6 +20,7 @@ import PlayerChanges from '../components/PlayerChanges'
 import Tabs from '../components/Tabs'
 import Headshot from '../components/Headshot'
 import PageHero from '../components/PageHero'
+import PageSkeleton from '../components/PageSkeleton'
 import TeamLogo from '../components/TeamLogo'
 import { teamColors } from '../teams'
 import { useScope, useScopeSearch } from '../hooks/useScope'
@@ -54,7 +55,7 @@ export default function PlayerPage() {
     return <p className="text-slate-500">Player not found.</p>
   }
   if (error) return <p className="text-red-600">Failed to load player: {error.message}</p>
-  if (isPending) return <PageHero title="Loading…" />
+  if (isPending) return <PageSkeleton />
 
   const goalie = player.is_goalie
   const { color, accent } = teamColors(player.current_team_abbrev)

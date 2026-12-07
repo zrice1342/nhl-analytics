@@ -6,6 +6,8 @@ from pathlib import Path
 
 import httpx
 
+from ingest.html_shifts import report_urls, to_api_payload
+
 WEB = "https://api-web.nhle.com"
 RAW = Path(__file__).resolve().parent.parent / "raw"
 STATS = "https://api.nhle.com/stats/rest"
@@ -74,6 +76,37 @@ def fetch_shifts(game_id: int) -> dict | None:
     )
 
 
+def shifts_from_reports(game_id: int, pbp: dict) -> bool:
+    """Save raw/shifts/{game_id}.json built from the two HTML time-on-ice reports
+    (ingest/html_shifts.py). False when a report is missing or has no shifts."""
+    pages = []
+    for url in report_urls(game_id):
+        try:
+            resp = httpx.get(url, timeout=30.0, follow_redirects=True)
+        except httpx.HTTPError as e:
+            print(f"FAIL {type(e).__name__} {url}")
+            return False
+        if resp.status_code != 200:
+            print(f"FAIL {resp.status_code} {url}")
+            return False
+        pages.append(resp.text)
+    payload = to_api_payload(game_id, pages[0], pages[1], pbp)
+    if not payload["data"]:
+        return False
+    out = RAW / "shifts" / f"{game_id}.json"
+    body = json.dumps(payload).encode("utf-8")
+    out.write_bytes(body)
+    meta = {
+        "url": report_urls(game_id)[0],
+        "status": 200,
+        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "bytes": len(body),
+    }
+    out.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2))
+    print(f"ok    shifts/{game_id}.json from the HTML reports ({payload['total']} shifts)")
+    return True
+
+
 def nhl_games(payload: dict) -> list[dict]:
     # regular season (2) and playoffs (3) only; skip preseason, All-Star, international
     return [g for g in payload.get("games", []) if g.get("gameType") in (2, 3)]
@@ -111,13 +144,15 @@ def fetch_day(day: date, pause: float) -> None:
     for game in games:
         if is_official(game):
             fetch_boxscore(game["id"])
-            fetch_play_by_play(game["id"])
+            pbp = fetch_play_by_play(game["id"])
             shifts = fetch_shifts(game["id"])
-            # The NHL sometimes has no shift chart for a game (HTTP 200, empty list) and
-            # may publish it later. Don't keep the empty answer, so every run asks again.
+            # The shift API often has nothing for a game (HTTP 200, empty list). Build the
+            # same JSON from the NHL's HTML time-on-ice reports instead; if those aren't up
+            # either, keep nothing, so the next run asks again.
             if shifts is not None and not shifts.get("data"):
                 forget(RAW / "shifts" / f"{game['id']}.json")
-                print(f"no shift data yet: {game['id']} (will retry next run)")
+                if not (pbp and shifts_from_reports(game["id"], pbp)):
+                    print(f"no shift data yet: {game['id']} (will retry next run)")
             time.sleep(pause)
 
 

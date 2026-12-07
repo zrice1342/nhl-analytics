@@ -490,8 +490,12 @@ def run_lifecycle(
                 events.append(ev)
                 open_[key] = ev
             else:
-                ev.after, ev.before = c.after, c.before
-                ev.rarity_pct = max(ev.rarity_pct, c.rarity)
+                # the rarest 5v5 swing can be a different metric from day to day: only
+                # numbers of the event's own metric update it (an xGF/60 of 3.03 must
+                # never land in an xGF% event as "303%")
+                if c.metric == ev.metric:
+                    ev.after, ev.before = c.after, c.before
+                    ev.rarity_pct = max(ev.rarity_pct, c.rarity)
             ev.last_seen = w.game_date
         # a change whose family was measured here and didn't fire has ended
         for key in [k for k in open_ if k[0] in families and k not in found]:

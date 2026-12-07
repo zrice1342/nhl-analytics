@@ -1,7 +1,9 @@
+import { BETTER, WORSE } from '../colors'
 import { useQuery } from '@tanstack/react-query'
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getJson } from '../api/client'
 import type { GoalieGame, Scope } from '../api/types'
+import { shortDate } from '../changes'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
 import TooltipText from './Tooltip'
@@ -34,12 +36,12 @@ export default function GoalieGsaxChart({ playerId, scope }: { playerId: number;
           <defs>
             {/* blue above zero, red below: the split sits where 0 falls on the y-axis */}
             <linearGradient id="gsax-split" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="50%" stopColor="#1b64be" stopOpacity={0.25} />
-              <stop offset="50%" stopColor="#ec4647" stopOpacity={0.25} />
+              <stop offset="50%" stopColor={BETTER} stopOpacity={0.25} />
+              <stop offset="50%" stopColor={WORSE} stopOpacity={0.25} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke="#e2e8f0" vertical={false} />
-          <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#64748b' }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} minTickGap={40} />
+          <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 12, fill: '#64748b' }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} minTickGap={40} />
           <YAxis
             domain={[-bound, bound]}
             width={40}
@@ -53,7 +55,7 @@ export default function GoalieGsaxChart({ playerId, scope }: { playerId: number;
             contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
             labelFormatter={(date, payload) => {
               const opp = payload?.[0]?.payload?.opp
-              return opp ? `${date} vs ${opp}` : String(date)
+              return opp ? `${shortDate(String(date))} vs ${opp}` : shortDate(String(date))
             }}
             formatter={(value, _name, item) => {
               const fmt = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`

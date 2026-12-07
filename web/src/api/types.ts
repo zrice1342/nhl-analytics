@@ -124,6 +124,9 @@ export interface ScoringBreakdown {
   finish_tm_goals: number
   contrib_ipp: number
   contrib_en: number
+  /** the part of his own finishing / IPP beyond the regressed estimate: luck (striped) */
+  luck_finish_own: number
+  luck_ipp: number
 }
 
 export interface PlayerSeason extends SkaterSeason {

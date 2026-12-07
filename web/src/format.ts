@@ -10,9 +10,13 @@ export const pct = (v: number | null) => (v === null ? DASH : (v * 100).toFixed(
 export const signedPct = (v: number | null) =>
   v === null ? DASH : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}`
 
-/** 4.27 -> "+4.3" */
-export const signed = (v: number | null, digits = 1) =>
-  v === null ? DASH : `${v > 0 ? '+' : ''}${v.toFixed(digits)}`
+/** 4.27 -> "+4.3", -4.27 -> "−4.3" (a true minus sign); a value that rounds to 0 gets none */
+export const signed = (v: number | null, digits = 1) => {
+  if (v === null) return DASH
+  const text = Math.abs(v).toFixed(digits)
+  if (Number(text) === 0) return text
+  return `${v > 0 ? '+' : '−'}${text}`
+}
 
 export const dec = (v: number | null, digits = 2) => (v === null ? DASH : v.toFixed(digits))
 

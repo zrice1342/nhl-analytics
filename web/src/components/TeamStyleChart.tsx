@@ -2,7 +2,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import {
   CartesianGrid,
-  LabelList,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -14,7 +13,9 @@ import {
 import { getJson } from '../api/client'
 import type { TeamSeason } from '../api/types'
 import { scopeParams, useScope, useScopeSearch } from '../hooks/useScope'
+import { extremes, niceAxis } from '../chartAxis'
 import Card from './Card'
+import ScatterLabels from './ScatterLabels'
 
 interface Point {
   team_id: number
@@ -51,21 +52,17 @@ export default function TeamStyleChart() {
   const toi = teams.reduce((a, t) => a + t.toi_5v5_seconds, 0)
   const avgX = teams.reduce((a, t) => a + (t.xgf_per60_5v5 ?? 0) * t.toi_5v5_seconds, 0) / toi
   const avgY = teams.reduce((a, t) => a + (t.xga_per60_5v5 ?? 0) * t.toi_5v5_seconds, 0) / toi
-  const pad = (v: number[]) => [Math.floor((Math.min(...v) - 0.1) * 10) / 10, Math.ceil((Math.max(...v) + 0.1) * 10) / 10]
-  const [xMin, xMax] = pad(points.map((p) => p.x))
-  const [yMin, yMax] = pad(points.map((p) => p.y))
+  // even ticks with one number format, a little room around the points
+  const xAxis = niceAxis(Math.min(...points.map((p) => p.x)) - 0.05, Math.max(...points.map((p) => p.x)) + 0.05)
+  const yAxis = niceAxis(Math.min(...points.map((p) => p.y)) - 0.05, Math.max(...points.map((p) => p.y)) + 0.05)
+  const always = extremes(points, (p) => p.team_id, (p) => p.x, (p) => p.y)
 
-  const corner = 'pointer-events-none absolute text-xs font-medium text-slate-400'
   return (
     <Card
       title="How teams play at 5-on-5"
       subtitle="Chances created vs chances allowed per 60 minutes. Dashed lines are league average. Click a team."
     >
-      <div className="relative">
-        <span className={`${corner} right-3 top-1`}>Good offence, good defence</span>
-        <span className={`${corner} left-14 top-1`}>Defensive</span>
-        <span className={`${corner} bottom-8 right-3`}>Run-and-gun</span>
-        <span className={`${corner} bottom-8 left-14`}>Struggling</span>
+      <div>
         <ResponsiveContainer width="100%" height={420}>
           <ScatterChart margin={{ top: 20, right: 16, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="#e2e8f0" />
@@ -73,7 +70,9 @@ export default function TeamStyleChart() {
               type="number"
               dataKey="x"
               name="xGF/60"
-              domain={[xMin, xMax]}
+              domain={xAxis.domain}
+              ticks={xAxis.ticks}
+              tickFormatter={xAxis.format}
               tick={axisTick}
               tickLine={false}
               axisLine={{ stroke: '#cbd5e1' }}
@@ -84,7 +83,9 @@ export default function TeamStyleChart() {
               type="number"
               dataKey="y"
               name="xGA/60"
-              domain={[yMin, yMax]}
+              domain={yAxis.domain}
+              ticks={yAxis.ticks}
+              tickFormatter={yAxis.format}
               reversed
               tick={axisTick}
               tickLine={false}
@@ -92,8 +93,8 @@ export default function TeamStyleChart() {
               width={56}
               label={{ value: 'Chances allowed (xGA/60), fewer ↑', angle: -90, position: 'insideLeft', offset: 12, fontSize: 12, fill: '#64748b', style: { textAnchor: 'middle' } }}
             />
-            <ReferenceLine x={avgX} stroke="#94a3b8" strokeDasharray="4 4" />
-            <ReferenceLine y={avgY} stroke="#94a3b8" strokeDasharray="4 4" />
+            <ReferenceLine x={avgX} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: 'League avg', position: 'insideTopLeft', fontSize: 11, fill: '#64748b' }} />
+            <ReferenceLine y={avgY} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: 'League avg', position: 'insideBottomRight', fontSize: 11, fill: '#64748b' }} />
             <Tooltip
               cursor={false}
               content={({ payload }) => {
@@ -119,8 +120,11 @@ export default function TeamStyleChart() {
                 navigate({ pathname: `/teams/${team.team_id}`, search })
               }}
             >
-              <LabelList dataKey="abbrev" position="top" offset={6} fontSize={11} fill="#334155" />
             </Scatter>
+            <ScatterLabels
+              points={points.map((p) => ({ key: p.team_id, x: p.x, y: p.y, label: p.abbrev, priority: always.has(p.team_id) }))}
+              corners={{ topRight: 'Good offence, good defence', topLeft: 'Defensive', bottomRight: 'Run-and-gun', bottomLeft: 'Struggling' }}
+            />
           </ScatterChart>
         </ResponsiveContainer>
       </div>

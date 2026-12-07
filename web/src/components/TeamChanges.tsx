@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { teamEventsQuery } from '../api/queries'
 import type { Scope } from '../api/types'
 import { useSeasons } from '../seasons'
-import ChangeCard from './ChangeCard'
+import ChangeList from './ChangeList'
 
-/** the team page's "What changed": its best This Week cards from the last two weeks */
+/** the team page's "What changed": its best This Week changes from the last two weeks */
 export default function TeamChanges({ teamId, scope }: { teamId: number; scope: Scope }) {
   const latest = useSeasons()[0].season
   const current = scope.gameType === 2 && scope.season === latest
@@ -13,11 +13,7 @@ export default function TeamChanges({ teamId, scope }: { teamId: number; scope: 
   return (
     <section>
       <h2 className="mb-3 text-base font-semibold text-slate-900">What changed lately</h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {events.slice(0, 4).map((e) => (
-          <ChangeCard key={e.event_id} event={e} />
-        ))}
-      </div>
+      <ChangeList events={events.slice(0, 5)} />
     </section>
   )
 }

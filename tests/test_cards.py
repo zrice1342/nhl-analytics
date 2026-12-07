@@ -185,16 +185,29 @@ def test_team_headline_names_the_largest_part():
 def test_goalie_headline():
     assert templates.goalie_headline(GOALIES[0]).endswith("Quality start in 15 of 25.")
     assert templates.goalie_headline(GOALIES[1]).endswith("Most of it on low-danger shots.")
+    # -4.0 of -7.4 is 54%: half, not most
     assert templates.goalie_headline(GOALIES[2]).endswith(
-        "Most of the shortfall on high-danger shots."
+        "Half of the shortfall on high-danger shots."
     )
+    # Hofer's case from the chart review: +6.6 of +13.2 is exactly half
+    hofer = dict(GOALIES[1], gsax=13.2, gsax_low=6.6, gsax_med=3.6, gsax_high=3.0)
+    assert templates.goalie_headline(hofer).endswith("Half of it on low-danger shots.")
+    spread = dict(GOALIES[1], gsax=9.0, gsax_low=3.5, gsax_med=3.0, gsax_high=2.5)
+    assert templates.goalie_headline(spread).endswith("The biggest part on low-danger shots.")
 
 
 def test_player_headline_matches_the_page():
     rows = templates.player_rows(PLAYERS[0]["breakdown"], "His 2024–26 pace")
+    # McDavid's fixture covers 22 of his 31 games: the headline says so
     assert templates.player_headline(PLAYERS[0]["breakdown"], rows) == (
-        "20.6 points above his usual pace, 14.4 of them from teammates’ finishing."
+        "In 22 of 31 games: 20.6 points above his usual pace, 14.4 of them from teammates’ "
+        "finishing."
     )
+    assert rows[-1].label == "Actual points (22 GP)"
+    full = dict(PLAYERS[0]["breakdown"], gp=31)
+    rows = templates.player_rows(full, "His 2024–26 pace")
+    assert templates.player_headline(full, rows).startswith("20.6 points above")
+    assert rows[-1].label == "Actual points"
 
 
 def test_event_headline_is_the_first_sentence():

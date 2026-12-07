@@ -1,4 +1,5 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { shortDate } from '../changes'
 
 export interface XgPoint {
   date: string
@@ -34,6 +35,7 @@ export default function XgfTrendChart({ points, window, height = 260 }: XgfTrend
         <CartesianGrid stroke="#e2e8f0" vertical={false} />
         <XAxis
           dataKey="date"
+          tickFormatter={shortDate}
           tick={{ fontSize: 12, fill: '#64748b' }}
           tickLine={false}
           axisLine={{ stroke: '#cbd5e1' }}
@@ -53,7 +55,7 @@ export default function XgfTrendChart({ points, window, height = 260 }: XgfTrend
           cursor={{ stroke: '#94a3b8', strokeWidth: 1 }}
           contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
           formatter={(value) => [`${Number(value).toFixed(1)}%`, 'xGF%']}
-          labelFormatter={(date) => `${window} games ending ${date}`}
+          labelFormatter={(date) => `${window} games ending ${shortDate(String(date))}`}
         />
         <Line
           type="linear"

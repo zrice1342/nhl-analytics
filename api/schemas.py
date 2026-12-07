@@ -205,6 +205,9 @@ class ScoringBreakdown(BaseModel):
     finish_tm_goals: float
     contrib_ipp: float
     contrib_en: float
+    # the part of his own finishing / IPP beyond the regressed estimate: luck, drawn striped
+    luck_finish_own: float
+    luck_ipp: float
 
 
 ChangeType = Literal["role", "lines", "play", "finishing", "streak", "goalie", "absence"]

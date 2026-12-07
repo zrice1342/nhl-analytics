@@ -3,6 +3,9 @@
 /* headings: a condensed sports face (loaded in index.html); everything else stays system */
 @theme {
   --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  /* the diverging pair (src/colors.ts): blue = better, red = worse */
+  --color-better: #2f6fc6;
+  --color-worse: #e0484e;
 }
 
 @layer base {

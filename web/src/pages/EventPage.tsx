@@ -10,6 +10,7 @@ import ChangeSparkline from '../components/ChangeSparkline'
 import DownloadCard from '../components/DownloadCard'
 import Headshot from '../components/Headshot'
 import PageHero from '../components/PageHero'
+import PageSkeleton from '../components/PageSkeleton'
 import TeamLogo from '../components/TeamLogo'
 import { teamColors } from '../teams'
 
@@ -24,7 +25,7 @@ export default function EventPage() {
     return <p className="text-slate-500">This change isn&rsquo;t in the feed (it may be from an earlier season).</p>
   }
   if (error) return <p className="text-red-600">Failed to load this change: {error.message}</p>
-  if (isPending) return <PageHero title="Loading…" />
+  if (isPending) return <PageSkeleton />
 
   const abbrev = event.team_abbrev ?? ''
   const { color, accent } = teamColors(abbrev)
