@@ -38,7 +38,11 @@ FONT_FILES = {
 
 @cache
 def font(kind: str, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(FONTS / FONT_FILES[kind]), size)
+    # BASIC layout on every machine: Pillow uses libraqm when it finds one (Linux usually
+    # does, Windows doesn't), which shifts glyphs and breaks the snapshot hashes
+    return ImageFont.truetype(
+        str(FONTS / FONT_FILES[kind]), size, layout_engine=ImageFont.Layout.BASIC
+    )
 
 
 def hex_rgb(value: str) -> tuple[int, int, int]:
