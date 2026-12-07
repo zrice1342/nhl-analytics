@@ -1,0 +1,17 @@
+version: 2
+
+seeds:
+  # written by ml/breakdown/fit_shrinkage.py; rerun it each offseason
+  - name: scoring_shrinkage
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [factor, state, position_group]
+    columns:
+      - name: k
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false

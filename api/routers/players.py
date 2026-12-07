@@ -16,6 +16,7 @@ from api.schemas import (
     PlayerSeason,
     PlayerShot,
     PlayerSituation,
+    ScoringBreakdown,
     UnitSeason,
     Wowy,
 )
@@ -248,6 +249,22 @@ def list_player_situations(
             raise HTTPException(status_code=404, detail="Player not found")
 
         return conn.execute(query, (player_id, season, game_type)).fetchall()
+
+
+@router.get("/{player_id}/breakdown")
+def list_scoring_breakdown(player_id: int, season: Season) -> list[ScoringBreakdown]:
+    """Regular-season scoring breakdown vs each available baseline ('normal' needs his
+    two previous seasons; 'position' always exists). Empty for a player without shift
+    data this season; check qualifies before showing it."""
+    query = sql.SQL("""
+        select {columns}
+        from analytics_marts.agg_skater_scoring_breakdown
+        where player_id = %s and season = %s
+        order by baseline_type
+    """).format(columns=sql.SQL(", ").join(map(sql.Identifier, ScoringBreakdown.model_fields)))
+    with pool.connection() as conn:
+        _require_player(conn, player_id)
+        return conn.execute(query, (player_id, season)).fetchall()
 
 
 def _require_player(conn, player_id: int) -> None:

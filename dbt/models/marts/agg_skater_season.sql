@@ -288,7 +288,11 @@ select
     (im.ev_offence + im.ev_defence + im.pp + im.pk
         + (b.goals - coalesce(i.ixg, 0))
         + (coalesce(ppl.pp_drawn, 0) - coalesce(ppl.pp_taken, 0)) * lr.goals_per_pp)::float
-                                                                        as impact_total
+                                                                        as impact_total,
+
+    -- points minus a sustainable pace (see agg_skater_scoring_breakdown): regular season,
+    -- players with enough games for the breakdown only
+    (sb.actual_points - sb.sustainable_points)::float                   as points_vs_sustainable
 from box b
 join {{ ref('dim_players') }} p on p.player_id = b.player_id
 left join on_ice o
@@ -309,3 +313,6 @@ left join {{ ref('agg_skater_streaks') }} st
     on st.player_id = b.player_id and st.season = b.season and st.game_type = b.game_type
 left join {{ ref('agg_skater_usage') }} u
     on u.player_id = b.player_id and u.season = b.season and u.game_type = b.game_type
+left join {{ ref('agg_skater_scoring_breakdown') }} sb
+    on  sb.player_id = b.player_id and sb.season = b.season and b.game_type = 2
+    and sb.baseline_type = 'position' and sb.qualifies

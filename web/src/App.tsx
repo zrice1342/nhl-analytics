@@ -2,6 +2,8 @@ import { Link, NavLink, Route, Routes } from 'react-router'
 import GlobalSearch from './components/GlobalSearch'
 import SeasonsProvider from './components/SeasonsProvider'
 import ComparePage from './pages/ComparePage'
+import EventPage from './pages/EventPage'
+import FeedPage from './pages/FeedPage'
 import GoaliesPage from './pages/GoaliesPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import PlayerPage from './pages/PlayerPage'
@@ -9,7 +11,8 @@ import TeamPage from './pages/TeamPage'
 import TeamsPage from './pages/TeamsPage'
 
 const NAV = [
-  { to: '/', label: 'Skaters', end: true },
+  { to: '/', label: 'This Week', end: true },
+  { to: '/skaters', label: 'Skaters' },
   { to: '/goalies', label: 'Goalies' },
   { to: '/teams', label: 'Teams' },
   { to: '/compare', label: 'Compare' },
@@ -51,7 +54,9 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-8">
         <SeasonsProvider>
           <Routes>
-            <Route path="/" element={<LeaderboardPage />} />
+            <Route path="/" element={<FeedPage />} />
+            <Route path="/skaters" element={<LeaderboardPage />} />
+            <Route path="/events/:eventId" element={<EventPage />} />
             <Route path="/players/:playerId" element={<PlayerPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/goalies" element={<GoaliesPage />} />

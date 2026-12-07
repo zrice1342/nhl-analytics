@@ -4,6 +4,7 @@ import { ApiError, getJson } from '../api/client'
 import type { Team, TeamSeason } from '../api/types'
 import ScopeControls from '../components/ScopeControls'
 import TeamGameLog from '../components/TeamGameLog'
+import TeamChanges from '../components/TeamChanges'
 import TeamGoalBreakdown from '../components/TeamGoalBreakdown'
 import TeamLines from '../components/TeamLines'
 import TeamRoster from '../components/TeamRoster'
@@ -117,6 +118,7 @@ export default function TeamPage() {
               />
             )}
             {season && <TeamGoalBreakdown season={season} scope={scope} />}
+            <TeamChanges teamId={id} scope={scope} />
             {noPlayoffs ? null : (
               <>
                 <TeamXgfChart teamId={id} scope={scope} />

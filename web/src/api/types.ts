@@ -9,7 +9,7 @@ export type SkaterSort =
   | 'longest_point_drought' | 'current_point_run' | 'longest_goal_drought' | 'multi_point_games'
   | 'oz_faceoff_pct' | 'qot_xgf_pct' | 'qoc_xgf_pct'
   | 'impact_total' | 'impact_ev_offence' | 'impact_ev_defence' | 'impact_pp' | 'impact_pk'
-  | 'impact_finishing' | 'impact_penalties'
+  | 'impact_finishing' | 'impact_penalties' | 'points_vs_sustainable'
 export type GameType = 2 | 3
 
 /** what a page shows: one season, regular season (2) or playoffs (3) */
@@ -91,6 +91,39 @@ export interface SkaterSeason {
   impact_finishing: number
   impact_penalties: number | null
   impact_total: number | null
+  // actual minus sustainable points (scoring breakdown); regular season, enough games
+  points_vs_sustainable: number | null
+}
+
+/** why a skater has more or fewer points than a baseline (GET /players/{id}/breakdown) */
+export interface ScoringBreakdown {
+  baseline_type: 'normal' | 'position'
+  position_group: 'F' | 'D'
+  /** games with NHL shift data: the breakdown covers these */
+  gp: number
+  gp_all: number
+  points_all: number
+  prior_gp: number
+  toi_5v5_minutes: number
+  qualifies: boolean
+  /** points excluding empty-net points */
+  actual_points: number
+  baseline_points: number
+  sustainable_points: number
+  en_points: number
+  baseline_en_points: number
+  contrib_toi: number
+  contrib_chances: number
+  contrib_finishing: number
+  /** false when his finishing and his teammates' point opposite ways: show the net only */
+  finish_split: boolean
+  contrib_finish_own: number | null
+  contrib_finish_tm: number | null
+  /** goals vs the baseline finishing rate on his shots / teammates' shots */
+  finish_own_goals: number
+  finish_tm_goals: number
+  contrib_ipp: number
+  contrib_en: number
 }
 
 export interface PlayerSeason extends SkaterSeason {
@@ -447,4 +480,53 @@ export interface Wowy {
   xgf_pct_player_apart: number | null
   teammate_apart_seconds: number
   xgf_pct_teammate_apart: number | null
+}
+
+export type ChangeType = 'role' | 'lines' | 'play' | 'finishing' | 'streak' | 'goalie' | 'absence'
+
+/** one What Changed card (GET /feed, /feed/events/{id}, /feed/players/{id}, /feed/teams/{id}) */
+export interface ChangeEvent {
+  event_id: string
+  entity_type: 'player' | 'team'
+  entity_id: number
+  entity_name: string
+  team_id: number
+  team_abbrev: string | null
+  season: number
+  change_type: ChangeType
+  /** up / down / new / better / worse / hot / cold / out ... */
+  direction: string
+  /** toi5 (seconds), pp_share, xgf_pct, xgf60, xga60, finishing, points, gsax10, starter_share, lines, games_missed */
+  metric: string
+  before: number | null
+  after: number | null
+  /** percentile of this swing among past 10-game swings of similar players */
+  rarity_pct: number | null
+  first_seen: string
+  last_seen: string
+  ended: string | null
+  state: 'active' | 'ended' | 'grown'
+  /** first game of the recent window */
+  window_start: string | null
+  score: number
+  card_text: string
+  /** set when this change is shown inside another card about the same player that day */
+  merged_into: string | null
+  detail: {
+    /** [date, trailing-10 value] per game: the sparkline */
+    series?: [string, number][]
+    coincides?: string[]
+    coincides_ids?: string[]
+    lines_now?: number[]
+    lines_before?: number[]
+    lines_now_names?: string[]
+    lines_before_names?: string[]
+    usual_starter?: number
+    other_starter?: number
+  }
+}
+
+/** GET /feed/events/{id}: also whether a share image was drawn for it */
+export interface ChangeEventPage extends ChangeEvent {
+  has_card: boolean
 }

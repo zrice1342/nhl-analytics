@@ -156,6 +156,18 @@ export const GLOSSARY = {
   impactFinishing: 'Goals scored minus expected goals on his own shots.',
   impactPenalties: 'Power plays he drew minus power plays he gave away, times what a power play is worth (about 0.19 goals).',
 
+  // ---- scoring breakdown ----
+  ptsVsSustainable:
+    'Points minus a sustainable pace: his ice time and chances as they are, with finishing and involvement set to what is likely to last. Positive means he is scoring above that pace.',
+  bdToi: 'Points from playing more or less than the baseline, at 5v5, on the power play and in other situations. Positive means more ice time.',
+  bdChances: 'Points from the rate of expected goals his team creates while he is on the ice. Positive means more chances.',
+  bdFinishOwn: 'Points from his own shots going in more or less often than the baseline rate. Positive means better finishing; it rarely lasts a full season.',
+  bdFinishTm: 'Points from teammates’ shots going in more or less often while he is on the ice. Positive means hot teammates; this is mostly luck.',
+  bdFinishNet: 'Points from on-ice shots going in more or less often than the baseline rate. Positive means better finishing; hover for his shots vs his teammates’.',
+  bdIpp: 'Points from his share of the goals scored while he is on the ice (IPP). Positive means he gets a point on more of them.',
+  bdEmptyNet: 'Empty-net points compared with the baseline, kept out of the other bars.',
+  bdSustainable: 'Sustainable pace: his ice time and chances as they are, teammates finishing at the league rate, and his finishing and IPP regressed toward what is typical.',
+
   // ---- usage ----
   ozFaceoffPct:
     'Share of his 5-on-5 offensive- and defensive-zone faceoffs that were in the offensive zone. Over 50% means more attacking starts.',

@@ -4,6 +4,7 @@ import type { GoalieSeason, Scope } from '../api/types'
 import { dec, pct, signed, svPct, toi } from '../format'
 import { GLOSSARY } from '../glossary'
 import Card from './Card'
+import DownloadCard from './DownloadCard'
 import StatGrid, { type Stat } from './StatGrid'
 import { seasonLabel } from '../seasons'
 
@@ -75,6 +76,8 @@ export default function GoalieSeasonCard({ playerId, scope }: { playerId: number
     <Card
       title={title}
       subtitle={`${row.teams} · ${row.saves} saves on ${row.shots_against} shots · ${dec(row.xga, 1)} expected goals against`}
+      // a goalie card needs 10 games (cards/data.py GOALIE_MIN_GP)
+      actions={<DownloadCard kind="goalie" id={playerId} scope={scope} available={row.gp >= 10} />}
     >
       <div className="space-y-4">
         <StatGrid title="Results" stats={RESULTS} row={row} />

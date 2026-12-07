@@ -39,3 +39,18 @@ models:
       +schema: marts
       +grants:
         select: ['api_reader']
+
+# Settings for the scoring breakdown (agg_skater_scoring_breakdown) and the What Changed
+# feed. Change them here, never in the SQL.
+vars:
+  # "vs his normal": the two seasons before, weighted recent : older
+  breakdown_prior_weights: [2, 1]
+  # under this many prior games (with shift data) he's compared with his position instead
+  breakdown_min_prior_gp: 40
+  # the panel needs this much of the current season
+  breakdown_min_gp: 10
+  breakdown_min_toi_5v5_minutes: 150
+
+seeds:
+  nhl:
+    +schema: marts

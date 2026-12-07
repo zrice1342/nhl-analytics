@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getJson } from '../api/client'
 import type { PlayerGame, Scope } from '../api/types'
 import { scopeParams } from '../hooks/useScope'
@@ -14,15 +13,7 @@ const CELL: { min: number; label: string; className: string }[] = [
 ]
 const cellFor = (points: number) => CELL.find((c) => points >= c.min)!
 
-/** rolling points per game over the last `window` games */
-function rollingPointsPerGame(games: PlayerGame[], window: number) {
-  return games.slice(window - 1).map((g, i) => {
-    const recent = games.slice(i, i + window)
-    return { date: g.game_date, ppg: recent.reduce((sum, r) => sum + r.points, 0) / window }
-  })
-}
-
-/** Game-by-game points (streaks show up as runs of colour) and a rolling points-per-game line. */
+/** Game-by-game points: streaks show up as runs of colour (the rolling line is in PlayerTimeline). */
 export default function PlayerScoringTrend({ playerId, scope }: { playerId: number; scope: Scope }) {
   // same queryKey as PlayerGameLog: React Query dedupes, so this costs no extra request
   const { data: games } = useQuery({
@@ -31,14 +22,6 @@ export default function PlayerScoringTrend({ playerId, scope }: { playerId: numb
       getJson<PlayerGame[]>(`/players/${playerId}/games`, scopeParams(scope), signal),
   })
   if (!games || games.length === 0) return null
-
-  const window = scope.gameType === 3 ? 4 : 10
-  const seasonPpg = games.reduce((sum, g) => sum + g.points, 0) / games.length
-  const data = rollingPointsPerGame(games, window)
-  // round ticks: every 0.5 up to the next half-point above the peak (every 1 past 3)
-  const top = Math.max(1, Math.ceil(Math.max(seasonPpg, ...data.map((d) => d.ppg)) * 2) / 2)
-  const step = top > 3 ? 1 : 0.5
-  const ticks = Array.from({ length: Math.ceil(top / step) + 1 }, (_, i) => i * step)
 
   return (
     <Card title="Scoring streaks" subtitle="Each square is a game, shaded by points. Runs of colour are point streaks; gray runs are droughts.">
@@ -60,55 +43,6 @@ export default function PlayerScoringTrend({ playerId, scope }: { playerId: numb
           </span>
         ))}
       </div>
-
-      <h3 className="mb-1 mt-5 text-xs font-medium uppercase tracking-wide text-slate-500">
-        Points per game, rolling {window} games
-      </h3>
-      {data.length === 0 ? (
-        <p className="text-sm text-slate-500">Not enough games for a {window}-game window.</p>
-      ) : (
-        <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid stroke="#e2e8f0" vertical={false} />
-            <XAxis
-              dataKey="date"
-              tick={{ fontSize: 12, fill: '#64748b' }}
-              tickLine={false}
-              axisLine={{ stroke: '#cbd5e1' }}
-              minTickGap={40}
-            />
-            <YAxis
-              domain={[0, ticks.at(-1)!]}
-              ticks={ticks}
-              width={36}
-              tick={{ fontSize: 12, fill: '#64748b' }}
-              tickLine={false}
-              axisLine={false}
-            />
-            <ReferenceLine
-              y={seasonPpg}
-              stroke="#94a3b8"
-              strokeDasharray="4 4"
-              label={{ value: `season ${seasonPpg.toFixed(2)}`, position: 'insideTopLeft', fontSize: 11, fill: '#64748b' }}
-            />
-            <Tooltip
-              cursor={{ stroke: '#94a3b8', strokeWidth: 1 }}
-              contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
-              formatter={(value) => [Number(value).toFixed(2), 'Points / game']}
-              labelFormatter={(date) => `${window} games ending ${date}`}
-            />
-            <Line
-              type="linear"
-              dataKey="ppg"
-              stroke="#2370cd"
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4, stroke: '#ffffff', strokeWidth: 2 }}
-              isAnimationActive={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      )}
     </Card>
   )
 }

@@ -5,6 +5,7 @@ import { GLOSSARY } from '../glossary'
 import { ordinal, rankOf } from '../league'
 import Breakdown, { type BreakdownItem } from './Breakdown'
 import Card from './Card'
+import DownloadCard from './DownloadCard'
 import { scopeParams } from '../hooks/useScope'
 
 const PARTS: { label: string; description: string; value: (t: TeamSeason) => number }[] = [
@@ -44,6 +45,7 @@ export default function TeamGoalBreakdown({ season, scope }: { season: TeamSeaso
     <Card
       title="Where the goal differential came from"
       subtitle={`Expected goals show how well they played; finishing and goaltending show how much shooting and saves added. Rank of ${teams?.length ?? 32} in grey.`}
+      actions={<DownloadCard kind="team" id={season.team_id} scope={scope} />}
     >
       <Breakdown
         items={items}

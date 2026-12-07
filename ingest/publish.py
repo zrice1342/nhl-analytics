@@ -29,6 +29,7 @@ API_ROLE = "api_reader"
 SERVING_TABLES = [
     "agg_goalie_season",
     "agg_skater_pair_5v5",
+    "agg_skater_scoring_breakdown",
     "agg_skater_season",
     "agg_skater_season_situation",
     "agg_team_season",
@@ -37,6 +38,7 @@ SERVING_TABLES = [
     "dim_games",
     "dim_players",
     "dim_teams",
+    "fct_change_events",
     "fct_goalie_game_stats",
     "fct_goalie_game_xg",
     "fct_shots_xg",

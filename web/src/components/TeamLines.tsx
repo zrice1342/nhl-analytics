@@ -1,7 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { teamEventsQuery } from '../api/queries'
 import type { Scope, UnitSeason } from '../api/types'
 import { useUnits } from '../hooks/useUnits'
+import { useSeasons } from '../seasons'
 import Card from './Card'
+import { unitPlayersKey } from '../changes'
 import UnitTable from './UnitTable'
 
 export default function TeamLines({ teamId, scope }: { teamId: number; scope: Scope }) {
@@ -11,6 +15,15 @@ export default function TeamLines({ teamId, scope }: { teamId: number; scope: Sc
   const minToi = minToiInput === '' ? defaultMin : Math.max(0, Math.floor(Number(minToiInput) || 0))
 
   const even = useUnits(teamId, scope, minToi)
+  // "New" on a line the This Week feed announced (newest season only)
+  const latest = useSeasons()[0].season
+  const current = scope.gameType === 2 && scope.season === latest
+  const { data: events } = useQuery({ ...teamEventsQuery(teamId, scope.season), enabled: current })
+  const newUnits = new Map(
+    (current ? (events ?? []) : [])
+      .filter((e) => e.change_type === 'lines' && e.entity_type === 'team' && e.state === 'active' && e.detail.lines_now)
+      .map((e) => [unitPlayersKey(e.detail.lines_now!), e.event_id]),
+  )
 
   if (even.error) return <p className="text-red-600">Failed to load lines: {even.error.message}</p>
 
@@ -37,7 +50,7 @@ export default function TeamLines({ teamId, scope }: { teamId: number; scope: Sc
     <div className="space-y-6">
       <Card flush title="Forward lines" subtitle="5-on-5 trios by time on ice together, from NHL shift data" actions={filter}>
         {even.isPending ? loading : (
-          <UnitTable units={byType(even.data, 'F')} emptyText={`No line has ${minToi}+ minutes together.`} />
+          <UnitTable units={byType(even.data, 'F')} newUnits={newUnits} emptyText={`No line has ${minToi}+ minutes together.`} />
         )}
       </Card>
       <Card flush title="Defence pairs" subtitle="5-on-5 pairs by time on ice together">

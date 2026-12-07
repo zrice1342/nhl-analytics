@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.db import pool
-from api.routers import games, leaderboards, players, seasons, teams
+from api.routers import feed, games, leaderboards, players, seasons, teams
 
 
 @asynccontextmanager
@@ -28,6 +28,7 @@ app.include_router(players.router)
 app.include_router(games.router)
 app.include_router(leaderboards.router)
 app.include_router(seasons.router)
+app.include_router(feed.router)
 
 
 @app.get("/health", tags=["meta"])

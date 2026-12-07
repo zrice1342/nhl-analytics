@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { SortOrder, UnitSeason } from '../api/types'
+import { unitPlayersKey } from '../changes'
 import { dec, pct } from '../format'
 import { GLOSSARY } from '../glossary'
 import { useScopeSearch } from '../hooks/useScope'
@@ -114,10 +115,12 @@ interface UnitTableProps {
   leagueRate?: number
   /** on a player page, show only his linemates, not himself */
   hidePlayerId?: number
+  /** lines announced as new in the This Week feed: unitPlayersKey -> the change's id */
+  newUnits?: Map<string, string>
   emptyText: string
 }
 
-export default function UnitTable({ units, variant = '5v5', leagueRate, hidePlayerId, emptyText }: UnitTableProps) {
+export default function UnitTable({ units, variant = '5v5', leagueRate, hidePlayerId, newUnits, emptyText }: UnitTableProps) {
   const search = useScopeSearch()
   const sort = useSort<string>('toi')
   const columns =
@@ -147,34 +150,46 @@ export default function UnitTable({ units, variant = '5v5', leagueRate, hidePlay
           </tr>
         </thead>
         <tbody>
-          {rows.map((u) => (
-            <tr key={u.unit_key} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-              <td className="py-2 pl-5 pr-4">
-                {u.players
-                  .filter((p) => p.player_id !== hidePlayerId)
-                  .map((p, i) => (
-                    <span key={p.player_id} className="whitespace-nowrap">
-                      {i > 0 && <span className="px-1.5 text-slate-300">·</span>}
-                      <Link
-                        to={{ pathname: `/players/${p.player_id}`, search }}
-                        className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
-                      >
-                        {p.player_name}
-                      </Link>
-                      {(variant !== '5v5') && p.position === 'D' && <span className="ml-1 text-xs text-slate-400">D</span>}
-                    </span>
-                  ))}
-              </td>
-              {columns.map((c) => (
-                <td
-                  key={c.key}
-                  className={`py-2 pr-5 text-right tabular-nums text-slate-700 ${c.key === active.key ? 'bg-sky-50/60' : ''}`}
-                >
-                  {c.render(u)}
+          {rows.map((u) => {
+            const newEvent = newUnits?.get(unitPlayersKey(u.players.map((p) => p.player_id)))
+            return (
+              <tr key={u.unit_key} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                <td className="py-2 pl-5 pr-4">
+                  {newEvent && (
+                    <Link
+                      to={`/events/${newEvent}`}
+                      title="A new top line in the last 5 games: see the change"
+                      className="mr-2 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100"
+                    >
+                      New
+                    </Link>
+                  )}
+                  {u.players
+                    .filter((p) => p.player_id !== hidePlayerId)
+                    .map((p, i) => (
+                      <span key={p.player_id} className="whitespace-nowrap">
+                        {i > 0 && <span className="px-1.5 text-slate-300">·</span>}
+                        <Link
+                          to={{ pathname: `/players/${p.player_id}`, search }}
+                          className="font-medium text-slate-900 hover:text-sky-700 hover:underline"
+                        >
+                          {p.player_name}
+                        </Link>
+                        {(variant !== '5v5') && p.position === 'D' && <span className="ml-1 text-xs text-slate-400">D</span>}
+                      </span>
+                    ))}
                 </td>
-              ))}
-            </tr>
-          ))}
+                {columns.map((c) => (
+                  <td
+                    key={c.key}
+                    className={`py-2 pr-5 text-right tabular-nums text-slate-700 ${c.key === active.key ? 'bg-sky-50/60' : ''}`}
+                  >
+                    {c.render(u)}
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>

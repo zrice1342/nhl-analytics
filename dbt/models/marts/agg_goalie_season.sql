@@ -54,35 +54,27 @@ danger as (
         count(*) filter (where is_goal and xg >= 0.04 and xg < 0.12)            as ga_med,
         count(*) filter (where is_on_goal and xg >= 0.12)                       as sa_high,
         count(*) filter (where is_goal and xg >= 0.12)                          as ga_high,
-        coalesce(sum(xg) filter (where xg >= 0.12), 0)                          as xga_high
+        coalesce(sum(xg) filter (where xg >= 0.12), 0)                          as xga_high,
+        -- GSAx per tier, on every unblocked shot (like the season GSAx): the 3 add up to it
+        count(*) filter (where xg < 0.04)                                       as fa_low,
+        count(*) filter (where xg >= 0.04 and xg < 0.12)                        as fa_med,
+        count(*) filter (where xg >= 0.12)                                      as fa_high,
+        coalesce(sum(xg - is_goal::int) filter (where xg < 0.04), 0)            as gsax_low,
+        coalesce(sum(xg - is_goal::int) filter (where xg >= 0.04 and xg < 0.12), 0) as gsax_med
     from {{ ref('fct_shots_xg') }}
     where goalie_in_net_id is not null and is_fenwick
     group by 1, 2, 3
 ),
 
-league_sv as (
-    select season, game_type, sum(saves)::float / nullif(sum(shots_against), 0) as save_pct
-    from {{ ref('fct_goalie_game_stats') }}
-    where played
-    group by 1, 2
-),
-
 starts as (
-    -- Quality start (NHL.com definition): a start with save % at or above the league
-    -- average. Matches NHL.com for all 103 goalies in 2024-25. Vollman's original
-    -- definition also counts .885 on 20 or fewer shots; NHL.com drops that rule.
-    -- Really bad start: under .850.
+    -- quality / really bad starts: see fct_goalie_starts for the definitions
     select
-        g.player_id,
-        g.season,
-        g.game_type,
-        count(*) filter (
-            where g.saves::float / nullif(g.shots_against, 0) >= l.save_pct
-        )                                                                       as quality_starts,
-        count(*) filter (where g.saves::float / nullif(g.shots_against, 0) < 0.850) as really_bad_starts
-    from {{ ref('fct_goalie_game_stats') }} g
-    join league_sv l on l.season = g.season and l.game_type = g.game_type
-    where g.is_starter
+        player_id,
+        season,
+        game_type,
+        count(*) filter (where is_quality_start)        as quality_starts,
+        count(*) filter (where is_really_bad_start)     as really_bad_starts
+    from {{ ref('fct_goalie_starts') }}
     group by 1, 2, 3
 )
 
@@ -122,6 +114,11 @@ select
     (1 - d.ga_med::float  / nullif(d.sa_med, 0))                            as save_pct_med,
     (1 - d.ga_high::float / nullif(d.sa_high, 0))                           as save_pct_high,
     (coalesce(d.xga_high, 0) - coalesce(d.ga_high, 0))::float               as gsax_high,
+    coalesce(d.gsax_low, 0)::float                                          as gsax_low,
+    coalesce(d.gsax_med, 0)::float                                          as gsax_med,
+    coalesce(d.fa_low, 0)                                                   as fenwick_against_low,
+    coalesce(d.fa_med, 0)                                                   as fenwick_against_med,
+    coalesce(d.fa_high, 0)                                                  as fenwick_against_high,
 
     -- consistency
     coalesce(st.quality_starts, 0)                                          as quality_starts,

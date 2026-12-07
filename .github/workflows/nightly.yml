@@ -49,6 +49,8 @@ jobs:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      # the public bucket the share cards go to (cards/build.py); empty = don't upload
+      R2_CARDS_BUCKET: ${{ secrets.R2_CARDS_BUCKET }}
       # dbt renders every profile output; the unused Neon "dev" one just needs values
       PGHOST: unused
       PGUSER: unused
@@ -92,12 +94,28 @@ jobs:
         run: uv run python -m ml.xg.train --write
 
       # all models + every data test: a failing test stops the run before Neon is touched
+      # the feed model reads what feed/detect.py writes, so it is built after the detector
       - name: Build everything
         working-directory: dbt
-        run: uv run dbt build
+        run: uv run dbt build --exclude fct_change_events+
+
+      - name: Detect What Changed events
+        run: uv run python -m feed.detect --write
+
+      - name: Build the feed table
+        working-directory: dbt
+        run: uv run dbt build --select fct_change_events+
 
       - name: Publish to Neon
         if: github.event_name == 'schedule' || inputs.publish
         run: uv run python -m ingest.publish
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      # Share cards: drawn on every run (so a dry run checks them too), uploaded only when
+      # the run publishes and a cards bucket is set. Runs after the Neon publish: a failure
+      # here leaves yesterday's cards up and never blocks the data.
+      - name: Draw share cards (and upload them)
+        run: >-
+          uv run python -m cards.build --out cards/out
+          ${{ ((github.event_name == 'schedule' || inputs.publish) && env.R2_CARDS_BUCKET != '') && '--upload' || '' }}

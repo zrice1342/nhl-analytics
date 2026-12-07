@@ -132,6 +132,8 @@ class SkaterSeason(BaseModel):
     impact_finishing: float
     impact_penalties: float | None
     impact_total: float | None
+    # actual minus sustainable points (scoring breakdown); regular season, enough games
+    points_vs_sustainable: float | None
 
 
 class PlayerSeason(SkaterSeason):
@@ -173,6 +175,74 @@ class PlayerShot(BaseModel):
     x_norm: int
     y_norm: int
     xg: float
+
+
+class ScoringBreakdown(BaseModel):
+    """Why a skater has more or fewer points than a baseline (agg_skater_scoring_breakdown).
+    Points exclude empty-net points (contrib_en) and games without NHL shift data."""
+
+    baseline_type: Literal["normal", "position"]
+    position_group: Literal["F", "D"]
+    gp: int
+    gp_all: int
+    points_all: int
+    prior_gp: int
+    toi_5v5_minutes: float
+    qualifies: bool
+    actual_points: float
+    baseline_points: float
+    sustainable_points: float
+    en_points: float
+    baseline_en_points: float
+    contrib_toi: float
+    contrib_chances: float
+    contrib_finishing: float
+    # the finishing split into his shots / teammates; null when they point opposite ways
+    finish_split: bool
+    contrib_finish_own: float | None
+    contrib_finish_tm: float | None
+    finish_own_goals: float
+    finish_tm_goals: float
+    contrib_ipp: float
+    contrib_en: float
+
+
+ChangeType = Literal["role", "lines", "play", "finishing", "streak", "goalie", "absence"]
+
+
+class ChangeEvent(BaseModel):
+    """One What Changed card (fct_change_events). before/after are in the metric's units:
+    seconds (toi5), shares 0-1 (pp_share, xgf_pct, starter_share), per-60 rates, goals."""
+
+    event_id: str
+    entity_type: Literal["player", "team"]
+    entity_id: int
+    entity_name: str
+    team_id: int
+    team_abbrev: str | None
+    season: int
+    change_type: ChangeType
+    direction: str
+    metric: str
+    before: float | None
+    after: float | None
+    rarity_pct: float | None
+    first_seen: date
+    last_seen: date
+    ended: date | None
+    state: Literal["active", "ended", "grown"]
+    window_start: date | None
+    score: float
+    card_text: str
+    merged_into: str | None
+    # linemate ids and names, a goalie's id, "coincides with" phrases, the sparkline series
+    detail: dict
+
+
+class ChangeEventPage(ChangeEvent):
+    """One change for its own page: also whether a share image was drawn for it."""
+
+    has_card: bool
 
 
 SkaterSort = Literal[
@@ -222,6 +292,7 @@ SkaterSort = Literal[
     "impact_pk",
     "impact_finishing",
     "impact_penalties",
+    "points_vs_sustainable",
 ]
 
 GameType = Annotated[int, Query(ge=2, le=3)]

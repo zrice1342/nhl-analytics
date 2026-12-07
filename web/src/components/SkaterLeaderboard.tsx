@@ -69,6 +69,7 @@ const DEFENCE: Column[] = [
 const VALUE: Column[] = [
   GP,
   { label: 'Goals +/- avg', sort: 'impact_total', description: GLOSSARY.impactTotal, render: (r) => signed(r.impact_total) },
+  { label: 'Pts vs sust.', sort: 'points_vs_sustainable', description: GLOSSARY.ptsVsSustainable, render: (r) => signed(r.points_vs_sustainable) },
   { label: '5v5 off', sort: 'impact_ev_offence', description: GLOSSARY.impactEvOffence, render: (r) => signed(r.impact_ev_offence) },
   { label: '5v5 def', sort: 'impact_ev_defence', description: GLOSSARY.impactEvDefence, render: (r) => signed(r.impact_ev_defence) },
   { label: 'PP', sort: 'impact_pp', description: GLOSSARY.impactPp, render: (r) => signed(r.impact_pp) },

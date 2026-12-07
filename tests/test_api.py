@@ -539,3 +539,85 @@ def test_seasons_and_default_season(client):
     assert default == explicit
     # a season with no data is empty, not an error
     assert client.get("/leaderboards/teams", params={"season": 19001901}).json() == []
+
+
+def test_scoring_breakdown_adds_up(client):
+    rows = client.get("/players/8478402/breakdown", params={"season": 20252026}).json()
+    assert {r["baseline_type"] for r in rows} == {"normal", "position"}
+    for r in rows:
+        bars = r["contrib_toi"] + r["contrib_chances"] + r["contrib_finishing"] + r["contrib_ipp"]
+        assert r["baseline_points"] + bars == pytest.approx(r["actual_points"], abs=0.01)
+        if r["finish_split"]:
+            assert r["contrib_finish_own"] + r["contrib_finish_tm"] == pytest.approx(
+                r["contrib_finishing"], abs=0.01
+            )
+        else:
+            assert r["contrib_finish_own"] is None and r["contrib_finish_tm"] is None
+        # empty-net points sit outside the identity; with them it's his official total
+        # (2025-26 has shift data for every game)
+        assert r["gp"] == r["gp_all"]
+        assert r["actual_points"] + r["en_points"] == r["points_all"]
+
+
+def test_scoring_breakdown_unknown_player_is_404(client):
+    assert client.get("/players/1/breakdown", params={"season": 20252026}).status_code == 404
+
+
+def test_leaderboard_sorts_by_points_vs_sustainable(client):
+    rows = client.get(
+        "/leaderboards/skaters",
+        params={"season": 20252026, "sort": "points_vs_sustainable", "limit": 20},
+    ).json()["rows"]
+    values = [r["points_vs_sustainable"] for r in rows]
+    assert values == sorted(values, reverse=True)
+
+
+# ---- What Changed feed (needs feed.detect --write and the dbt feed model built)
+
+
+@pytest.fixture(scope="module")
+def feed(client):
+    rows = client.get("/feed", params={"limit": 200}).json()
+    if not rows:
+        pytest.skip("no feed events in the newest season")
+    return rows
+
+
+def test_feed_shows_cards_best_first(client, feed):
+    from datetime import date, timedelta
+
+    assert all(e["merged_into"] is None for e in feed)
+    scores = [e["score"] for e in feed]
+    assert scores == sorted(scores, reverse=True)
+    newest = max(date.fromisoformat(e["last_seen"]) for e in feed)
+    assert all(date.fromisoformat(e["first_seen"]) > newest - timedelta(days=7) for e in feed)
+
+
+def test_feed_filters(client, feed):
+    team_id = feed[0]["team_id"]
+    by_team = client.get("/feed", params={"team_id": team_id}).json()
+    assert by_team and all(e["team_id"] == team_id for e in by_team)
+    kind = feed[0]["change_type"]
+    by_type = client.get("/feed", params={"change_type": kind}).json()
+    assert by_type and all(e["change_type"] == kind for e in by_type)
+    assert client.get("/feed", params={"change_type": "nonsense"}).status_code == 422
+
+
+def test_feed_event_page(client, feed):
+    e = client.get(f"/feed/events/{feed[0]['event_id']}").json()
+    assert e["event_id"] == feed[0]["event_id"]
+    # shown this week, so its share image was drawn
+    assert e["has_card"] is True
+    assert client.get("/feed/events/p1-role-up-20000101").status_code == 404
+    assert client.get(f"/feed/events/{'x' * 81}").status_code == 422
+
+
+def test_feed_player_and_team_events(client, feed):
+    player = next((e for e in feed if e["entity_type"] == "player"), None)
+    if player:
+        rows = client.get(f"/feed/players/{player['entity_id']}").json()
+        assert player["event_id"] in {e["event_id"] for e in rows}
+        firsts = [e["first_seen"] for e in rows]
+        assert firsts == sorted(firsts, reverse=True)
+    team = client.get(f"/feed/teams/{feed[0]['team_id']}").json()
+    assert team and all(e["team_id"] == feed[0]["team_id"] for e in team)

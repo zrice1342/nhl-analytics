@@ -13,3 +13,8 @@ sources:
     schema: ml
     tables:
       - name: shot_xg
+  # written by feed/detect.py after dbt build (the What Changed feed)
+  - name: feed
+    schema: feed
+    tables:
+      - name: change_events

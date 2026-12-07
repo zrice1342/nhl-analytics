@@ -5,3 +5,4 @@ raw/
 .env
 .user.yml
 raw_*.json
+cards/out/

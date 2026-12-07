@@ -19,4 +19,11 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  // the Vercel middleware runs on the server, where process.env holds its settings
+  {
+    files: ['middleware.ts'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 ])

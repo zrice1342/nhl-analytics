@@ -422,3 +422,63 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "quality_starts + really_bad_starts <= starts"
+
+  - name: fct_skater_game_state
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, player_id, state]
+      # IPP bounds: a credited player is always on the ice for his goal
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "points <= onice_gf"
+    columns:
+      - name: state
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['5v5', 'pp', 'other']
+
+  - name: agg_skater_scoring_breakdown
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [player_id, season, baseline_type]
+      # the identity: the factors multiply back to his points in every game state...
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "max_state_identity_error < 0.01"
+      # ...and the bars add up from the baseline to his actual points
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "abs(baseline_points + contrib_toi + contrib_chances + contrib_finishing + contrib_ipp - actual_points) < 0.01"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not finish_split or abs(contrib_finish_own + contrib_finish_tm - contrib_finishing) < 0.01"
+    columns:
+      - name: baseline_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['normal', 'position']
+
+  - name: fct_goalie_starts
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [game_id, player_id]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not (is_quality_start and is_really_bad_start)"
+
+  - name: fct_change_events
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_id]
+    columns:
+      - name: state
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['active', 'ended', 'grown']

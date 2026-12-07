@@ -10,12 +10,13 @@ import PlayerGameLog from '../components/PlayerGameLog'
 import PlayerLinemates from '../components/PlayerLinemates'
 import PlayerPercentiles from '../components/PlayerPercentiles'
 import PlayerWowy from '../components/PlayerWowy'
+import PlayerScoringBreakdown from '../components/PlayerScoringBreakdown'
 import PlayerScoringTrend from '../components/PlayerScoringTrend'
-import PlayerGoalsXgChart from '../components/PlayerGoalsXgChart'
 import PlayerSeasonCard from '../components/PlayerSeasonCard'
 import PlayerSituations from '../components/PlayerSituations'
 import PlayerShotMap from '../components/PlayerShotMap'
-import PlayerXgfChart from '../components/PlayerXgfChart'
+import PlayerTimeline from '../components/PlayerTimeline'
+import PlayerChanges from '../components/PlayerChanges'
 import Tabs from '../components/Tabs'
 import Headshot from '../components/Headshot'
 import PageHero from '../components/PageHero'
@@ -26,14 +27,15 @@ import { useTab } from '../hooks/useTab'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'stats', label: 'Stats' },
   { id: 'linemates', label: 'Linemates' },
   { id: 'games', label: 'Games' },
 ] as const
 const TAB_IDS = TABS.map((t) => t.id)
 type TabId = (typeof TAB_IDS)[number]
 const POSITION_NAMES: Record<string, string> = { C: 'Centre', L: 'Left wing', R: 'Right wing', D: 'Defence', G: 'Goalie' }
-// goalies have no linemates or on-ice shot stats
-const GOALIE_TABS: readonly { id: TabId; label: string }[] = TABS.filter((t) => t.id !== 'linemates')
+// goalies have no linemates, and their overview already holds their stats
+const GOALIE_TABS: readonly { id: TabId; label: string }[] = TABS.filter((t) => t.id !== 'linemates' && t.id !== 'stats')
 
 export default function PlayerPage() {
   const { playerId } = useParams()
@@ -65,7 +67,7 @@ export default function PlayerPage() {
       <PageHero
         accent={accent}
         back={
-          <Link to={{ pathname: goalie ? '/goalies' : '/', search }} className="hover:text-white">
+          <Link to={{ pathname: goalie ? '/goalies' : '/skaters', search }} className="hover:text-white">
             ← {goalie ? 'Goalies' : 'Skaters'}
           </Link>
         }
@@ -123,15 +125,21 @@ export default function PlayerPage() {
         {goalie && shownTab === 'games' && <GoalieGameLog playerId={id} scope={scope} />}
         {!goalie && tab === 'overview' && (
           <>
-            <PlayerSeasonCard playerId={id} scope={scope} />
+            <PlayerChanges playerId={id} scope={scope} />
+            <PlayerScoringBreakdown playerId={id} scope={scope} />
             <PlayerPercentiles playerId={id} scope={scope} />
-            <PlayerSituations playerId={id} scope={scope} />
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+            {/* the timeline takes the width; the rink keeps its own proportions */}
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+              <PlayerTimeline playerId={id} scope={scope} />
               <PlayerShotMap playerId={id} scope={scope} />
-              <PlayerXgfChart playerId={id} scope={scope} />
             </div>
+          </>
+        )}
+        {!goalie && tab === 'stats' && (
+          <>
+            <PlayerSeasonCard playerId={id} scope={scope} />
+            <PlayerSituations playerId={id} scope={scope} />
             <PlayerScoringTrend playerId={id} scope={scope} />
-            <PlayerGoalsXgChart playerId={id} scope={scope} />
           </>
         )}
         {!goalie && tab === 'linemates' && (
