@@ -71,7 +71,7 @@ def test_only_nhl_regular_season_and_playoff_games():
     ("game", "settled"),
     [
         ({"gameState": "OFF"}, True),
-        ({"gameState": "FINAL"}, False),  # final but stats can still be corrected
+        ({"gameState": "FINAL"}, True),  # over; corrections come from re-checks
         ({"gameState": "LIVE"}, False),
         ({"gameState": "FUT", "gameScheduleState": "PPD"}, True),  # postponed: moves to another day
         ({"gameState": "FUT", "gameScheduleState": "CNCL"}, True),
@@ -147,3 +147,48 @@ def test_backfill_skips_a_season_not_yet_scheduled(api, capsys):
     fetch.backfill(20302031, pause=0)
     assert "not on the NHL schedule yet" in capsys.readouterr().out
     assert len(requested) == 1
+
+
+def test_land_refresh_rewrites_only_changed_content(api, tmp_path):
+    routes, requested = api
+    out = tmp_path / "boxscore" / "9.json"
+    routes["/boxscore"] = FakeResponse(200, {"id": 9, "goals": 3})
+    fetch.land("https://x/v1/gamecenter/9/boxscore", out)
+    assert (tmp_path / ".fetched").read_text().split() == ["boxscore/9.json"]
+
+    # same bytes again: nothing rewritten, nothing listed for upload
+    (tmp_path / ".fetched").unlink()
+    fetch.land("https://x/v1/gamecenter/9/boxscore", out, refresh=True)
+    assert not (tmp_path / ".fetched").exists()
+
+    # a correction: rewritten and listed
+    routes["/boxscore"] = FakeResponse(200, {"id": 9, "goals": 4})
+    assert fetch.land("https://x/v1/gamecenter/9/boxscore", out, refresh=True)["goals"] == 4
+    assert json.loads(out.read_text())["goals"] == 4
+    assert (tmp_path / ".fetched").read_text().split() == ["boxscore/9.json"]
+    assert len(requested) == 3
+
+
+def test_refresh_keeps_a_saved_shift_chart_when_the_api_is_empty(api, tmp_path):
+    routes, _ = api
+    out = tmp_path / "shifts" / "5.json"
+    out.parent.mkdir()
+    out.write_text(json.dumps({"data": [{"id": 1}]}))
+    routes["gameId=5"] = FakeResponse(200, {"data": []})
+    assert fetch.fetch_shifts(5, refresh=True) == {"data": []}
+    assert json.loads(out.read_text()) == {"data": [{"id": 1}]}
+
+
+def test_fetch_day_takes_a_final_game(api, tmp_path):
+    routes, _ = api
+    routes["/score/2026-12-07"] = FakeResponse(
+        200, {"games": [{"id": 4, "gameType": 2, "gameState": "FINAL"}]}
+    )
+    routes["/gamecenter/4/boxscore"] = FakeResponse(200, {"id": 4})
+    routes["/gamecenter/4/play-by-play"] = FakeResponse(200, {"plays": []})
+    routes["gameId=4"] = FakeResponse(200, {"data": [{"id": 1}]})
+    fetch.fetch_day(date(2026, 12, 7), pause=0)
+    assert (tmp_path / "boxscore" / "4.json").exists()
+    assert (tmp_path / "shifts" / "4.json").exists()
+    # every game is over, so the scoreboard is kept
+    assert (tmp_path / "score" / "2026-12-07.json").exists()

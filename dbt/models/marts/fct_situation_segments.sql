@@ -2,7 +2,7 @@ with games as (
     select game_id, game_type
     from {{ ref('stg_games') }}
     where game_type in (2, 3)
-      and game_state = 'OFF'
+      and game_state in ('FINAL', 'OFF')  -- FINAL: up ~5 min after the horn; corrections arrive by re-fetch
 ),
 
 plays as (

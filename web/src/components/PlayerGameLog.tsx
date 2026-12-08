@@ -27,7 +27,7 @@ const COLUMNS: Column[] = [
     key: 'date',
     label: 'Date',
     align: 'left',
-    firstOrder: 'asc',
+    firstOrder: 'desc',
     value: (g) => g.game_date,
     render: (g) => <span className="tabular-nums text-slate-500">{g.game_date}</span>,
   },
@@ -75,7 +75,7 @@ const COLUMNS: Column[] = [
 ]
 
 export default function PlayerGameLog({ playerId, scope }: { playerId: number; scope: Scope }) {
-  const sort = useSort<string>('date', 'asc')
+  const sort = useSort<string>('date', 'desc')
   const { data: games, error, isPending } = useQuery({
     queryKey: ['player', playerId, 'games', scope.season, scope.gameType],
     queryFn: ({ signal }) =>

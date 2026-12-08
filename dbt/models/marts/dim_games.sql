@@ -21,4 +21,4 @@ from {{ ref('stg_games') }} g
 left join games_with_shifts gs
     on gs.game_id = g.game_id
 where g.game_type in (2, 3)
-  and g.game_state = 'OFF'
+  and g.game_state in ('FINAL', 'OFF')  -- FINAL: up ~5 min after the horn; corrections arrive by re-fetch

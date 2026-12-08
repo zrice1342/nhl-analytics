@@ -1,14 +1,18 @@
 name: Nightly data refresh
 
-# Every morning: download last night's games, rebuild the warehouse from scratch in a
-# throwaway Postgres, retrain xG and publish the serving tables to Neon. Nothing persists
-# between runs except R2 (raw API responses) and Neon (what the site reads), so every run
-# starts clean and any run can be repeated.
+# Every 10 minutes a quick `check` job downloads the last couple of days' games again
+# (finished games appear ~5 minutes after the horn; the NHL corrects them for a day or so)
+# and saves anything new or changed to R2. Only then does `refresh` run: rebuild the
+# warehouse from scratch in a throwaway Postgres, retrain xG and publish the serving tables
+# to Neon. Nothing persists between runs except R2 (raw API responses) and Neon (what the
+# site reads), so every run starts clean and any run can be repeated.
 on:
   schedule:
-    # 10:00 UTC = 5-6 am Eastern: late West-coast games end ~1 am Eastern and turn
-    # official ("OFF") a while after that
-    - cron: "0 10 * * *"
+    # off the top of the hour: GitHub delays (or drops) scheduled runs most at :00
+    - cron: "7-59/10 * * * *"
+    # once a day the full rebuild runs even with nothing new (older games whose shift
+    # data arrived late, a missed poll)
+    - cron: "37 10 * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -16,16 +20,47 @@ on:
         type: boolean
         default: true
 
-# never two runs at once: both would publish, and the second swap would fail on the lock
-concurrency:
-  group: nightly
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.push.outputs.changed }}
+    env:
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      - name: Fetch the last few days again
+        run: uv run python -m ingest.fetch --recent
+
+      # uploads only what R2 doesn't already hold byte for byte; `changed` = how many
+      - name: Save new or corrected files to R2
+        id: push
+        run: uv run python -m ingest.r2 push
+
   refresh:
+    needs: check
+    if: >-
+      needs.check.outputs.changed != '0'
+      || github.event_name == 'workflow_dispatch'
+      || github.event.schedule == '37 10 * * *'
+    # never two rebuilds at once: both would publish, and the second swap would fail on
+    # the lock. A rebuild that comes up while one runs waits; a newer one replaces it
+    # (it pulls everything from R2 anyway)
+    concurrency:
+      group: refresh
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services:
@@ -69,6 +104,7 @@ jobs:
       - name: Download raw data from R2
         run: uv run python -m ingest.r2 pull
 
+      # the whole season: anything still missing (late shift data), plus the recent re-check
       - name: Fetch new games (current season)
         run: uv run python -m ingest.fetch
 
