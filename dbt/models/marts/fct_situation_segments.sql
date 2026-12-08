@@ -116,6 +116,13 @@ segments as (
 
 -- Measured against NHL.com: with the extra boundaries, 5v5 / PP / PK time per game
 -- for full-coverage regulars lands within a few seconds of the official numbers.
+--
+-- 5v5 = five skaters AND a goalie in net on both sides (code 1551), as NHL.com counts
+-- it. Any time a goalie is on the bench (6v5 late in a game, or during a delayed
+-- penalty) is not 5v5. MoneyPuck's 5on5 runs ~1.6% longer (2026-27 to Dec 6: 597.2 vs
+-- 587.6 team-hours) with total time and 5on4 / 4on5 time matching ours to 0.2 h, so the
+-- difference is how goalie-pulled time is classed; neither "count all 6v5" (+5 h) nor
+-- "count delayed-penalty pulls" (-7 h) reproduces it exactly.
 select
     game_id,
     period,

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import type { ChangeEvent } from '../api/types'
 import { hasRow } from '../changeRows'
 import { changeTag, shortDate } from '../changes'
@@ -27,14 +28,25 @@ export default function ChangeList({ events, byKind = false }: { events: ChangeE
                     {changeTag(e).label} · {shortDate(e.first_seen)}
                   </p>
                 )}
-                <ChangeRow e={e} narrow name={name(e)} />
+                <ChangeRow e={e} narrow name={name(e)} ownPage={byKind} />
               </div>
             ) : (
               <p key={e.event_id} className="border-b border-slate-100 px-4 py-3 text-sm text-slate-700 last:border-b-0">
                 <span className="font-display text-[11px] font-semibold uppercase tracking-widest text-slate-400">
                   {changeTag(e).label} ·{' '}
                 </span>
-                {e.card_text}
+                {/* who it's about, except on his own page */}
+                {!byKind && e.entity_type === 'player' ? (
+                  <>
+                    <Link to={`/players/${e.entity_id}`} className="font-semibold text-slate-900 hover:underline">
+                      {e.entity_name}
+                    </Link>{' '}
+                    {/* "Has missed the last 3 games." reads on from his name */}
+                    {e.card_text.replace(/^Has /, 'has ')}
+                  </>
+                ) : (
+                  e.card_text
+                )}
               </p>
             ),
           )}

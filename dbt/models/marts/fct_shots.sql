@@ -12,7 +12,10 @@ sequenced as (
         p.*,
         p.period_seconds - lag(p.period_seconds) over w     as seconds_since_prev_event,
         lag(p.event_type)    over w                          as prev_event_type,
-        lag(p.event_team_id) over w                          as prev_event_team_id
+        lag(p.event_team_id) over w                          as prev_event_team_id,
+        -- where the previous event happened (rink coordinates, flipped below)
+        lag(p.x_coord)       over w                          as prev_x_coord,
+        lag(p.y_coord)       over w                          as prev_y_coord
     from {{ ref('stg_plays') }} p
     window w as (partition by p.game_id, p.period order by p.period_seconds, p.sort_order)
 ),
@@ -25,7 +28,13 @@ attempts as (
         g.game_date,
         p.event_team_id = g.home_team_id                            as is_home,
         case when p.event_team_id = g.home_team_id
-             then g.away_team_id else g.home_team_id end            as defending_team_id
+             then g.away_team_id else g.home_team_id end            as defending_team_id,
+        -- the score before this attempt (every goal outside the shootout is an attempt
+        -- row here, so counting the earlier goal rows gives it)
+        coalesce(count(*) filter (where p.event_type = 'goal' and p.event_team_id = g.home_team_id)
+            over score_w, 0)                                        as home_goals_before,
+        coalesce(count(*) filter (where p.event_type = 'goal' and p.event_team_id = g.away_team_id)
+            over score_w, 0)                                        as away_goals_before
     from sequenced p
     join games g on g.game_id = p.game_id
     where p.event_type in ('goal', 'shot-on-goal', 'missed-shot', 'blocked-shot')
@@ -34,6 +43,10 @@ attempts as (
       -- never blocked by the opponent; NHL.com's shot attempts (SAT) leave it out too
       -- (on-ice CF% for full-coverage regulars: mean gap 0.43 -> 0.28 pts with it out)
       and p.miss_reason is distinct from 'teammate-blocked'
+    window score_w as (
+        partition by p.game_id order by p.sort_order
+        rows between unbounded preceding and 1 preceding
+    )
 ),
 
 oriented as (
@@ -59,7 +72,12 @@ normalized as (
         case when is_blocked then null
              when attacking_right then x_coord else -x_coord end          as x_norm,
         case when is_blocked then null
-             when attacking_right then y_coord else -y_coord end          as y_norm
+             when attacking_right then y_coord else -y_coord end          as y_norm,
+        -- the previous event in the same frame: the same period, so the same ends
+        case when attacking_right then prev_x_coord else -prev_x_coord end as prev_x_norm,
+        case when attacking_right then prev_y_coord else -prev_y_coord end as prev_y_norm,
+        case when is_home then home_goals_before - away_goals_before
+             else away_goals_before - home_goals_before end              as score_diff
     from oriented
 )
 
@@ -126,6 +144,28 @@ select
     y_norm,
     sqrt(power(89 - x_norm, 2) + power(y_norm, 2))                  as shot_distance_ft,
     degrees(atan2(abs(y_norm), 89 - x_norm))                        as shot_angle_deg,
+
+    -- pre-shot movement (from the previous event of any kind, same period)
+    -- score from the shooting team's side before this attempt: +1 = leading by one
+    score_diff,
+    prev_event_team_id = event_team_id                              as prev_event_same_team,
+    prev_x_norm,
+    prev_y_norm,
+    sqrt(power(89 - prev_x_norm, 2) + power(prev_y_norm, 2))        as prev_event_distance_ft,
+    -- how far the play moved to the shot, and how fast (a rush, a cross-ice pass)
+    sqrt(power(x_norm - prev_x_norm, 2) + power(y_norm - prev_y_norm, 2)) as distance_from_prev_ft,
+    sqrt(power(x_norm - prev_x_norm, 2) + power(y_norm - prev_y_norm, 2))
+        / greatest(seconds_since_prev_event, 1)                     as speed_from_prev_ft_s,
+    -- east-west: how far across the ice the puck moved since the previous event
+    abs(y_norm - prev_y_norm)                                       as lateral_movement_ft,
+    -- on a rebound or quick follow-up shot: how far the angle to the net swung (the
+    -- goalie has to move across); null when the previous event wasn't the team's shot
+    case
+        when prev_event_team_id = event_team_id
+         and prev_event_type in ('shot-on-goal', 'missed-shot', 'blocked-shot')
+         and seconds_since_prev_event <= 3
+        then abs(degrees(atan2(y_norm, 89 - x_norm)) - degrees(atan2(prev_y_norm, 89 - prev_x_norm)))
+    end                                                             as rebound_angle_change_deg,
 
     -- zone from shooter's view; y > 0 is shooter's left (validated: Ovechkin's
     -- one-timer side). Null for blocked shots, which have no shot location.

@@ -30,9 +30,9 @@ flowchart LR
 -Coordinate normalization checked empirically: 97.5% of shots land in the attacking half after the flip, and the left/right side was confirmed with Ovechkin's one-timer spot.\
 
 ## xG Model
--Logistic regression (StandardScaler + LogisticRegression in a scikit-learn pipeline). Features: distance, angle, shot type, strength state, and rebound type (quick / rebound / second chance).\
--A time-based split: train Oct–Jan, test Feb–Jun, so the playoffs are entirely unseen.\
--Log loss 0.2156 vs. a 0.2453 baseline, ROC AUC 0.766, and the deciles are calibrated (predicted vs. actual per bucket).\
+-Gradient-boosted trees (scikit-learn HistGradientBoostingClassifier, fixed seed so nightly reruns give identical xG). Features: distance, angle, shot type, skater counts on each side, strength state, rebound type (quick / rebound / second chance), score state, and what happened just before the shot (time since and type of the previous event, how far and fast the play moved, east-west movement, the angle swing on rebounds).\
+-Trained on completed seasons only; the current season is scored out of sample. Completed seasons are then scaled per strength partition (5v5, PP, PK, other) so xG = goals.\
+-2026-27, out of sample: log loss 0.2211 vs. a 0.2577 baseline, ROC AUC 0.778 (the logistic regression it replaced: 0.758), every xG band within ~10% of actual goals.\
 -Caught a target leak: the "unknown" shot type existed only on goals, so it was imputed.\
 -The playoff finding: calibrated at 0.997 goals per xG in the playoffs, so no playoff feature is needed. Playoff shooting % is lower because teams allow lower-quality shots, not because the same shots convert less.\
 

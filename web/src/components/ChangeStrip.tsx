@@ -11,6 +11,8 @@ const entityLink = (e: ChangeEvent) => (e.entity_type === 'team' ? `/teams/${e.t
 const ROW =
   'grid grid-cols-[2.75rem_minmax(0,1fr)_4.5rem] items-center gap-x-3 px-4 sm:grid-cols-[2.75rem_minmax(8rem,12rem)_minmax(0,1fr)_4.5rem_6.5rem]'
 const ROW_NARROW = 'grid grid-cols-[2.75rem_minmax(0,1fr)_4rem] items-center gap-x-3 px-4 md:grid-cols-[2.75rem_minmax(6rem,8.5rem)_minmax(0,1fr)_4rem]'
+// on a player's own page the name column holds the kind and date ("Playing better · Dec 3")
+const ROW_OWN = 'grid grid-cols-[2.75rem_minmax(0,1fr)_4rem] items-center gap-x-3 px-4 md:grid-cols-[2.75rem_minmax(6rem,13rem)_minmax(0,1fr)_4rem]'
 
 /** the team abbreviation with a bar in its colour */
 export function TeamMark({ abbrev, className = 'text-slate-500' }: { abbrev: string | null; className?: string }) {
@@ -61,18 +63,21 @@ export function ChangeRow({
   scale,
   narrow = false,
   name,
+  ownPage = false,
 }: {
   e: ChangeEvent
   scale?: StripScale
   narrow?: boolean
   /** what the row is called; default: who it is about (the player page passes the change's kind) */
   name?: string
+  /** shown on the page of the player or team it's about: no link back to that page */
+  ownPage?: boolean
 }) {
   const r = rowValues(e)
   const top = topPct(e)
   return (
     <details className="group border-b border-slate-100 last:border-b-0">
-      <summary className={`${narrow ? ROW_NARROW : ROW} min-h-12 cursor-pointer list-none py-1 hover:bg-slate-50 group-open:bg-slate-50 [&::-webkit-details-marker]:hidden`}>
+      <summary className={`${ownPage ? ROW_OWN : narrow ? ROW_NARROW : ROW} min-h-12 cursor-pointer list-none py-1 hover:bg-slate-50 group-open:bg-slate-50 [&::-webkit-details-marker]:hidden`}>
         <TeamMark abbrev={e.team_abbrev} />
         <span className="truncate font-semibold text-slate-900">{name ?? who(e)}</span>
         <div className={`order-last col-span-3 ${narrow ? 'md:order-none md:col-span-1' : 'sm:order-none sm:col-span-1'}`}>
@@ -98,9 +103,11 @@ export function ChangeRow({
         <Link to={`/events/${e.event_id}`} className="ml-1 font-semibold text-[#2f6fc6] hover:underline">
           More on this →
         </Link>
-        <Link to={entityLink(e)} className="ml-3 font-semibold text-[#2f6fc6] hover:underline">
-          {e.entity_type === 'team' ? 'Team page →' : 'Player page →'}
-        </Link>
+        {!ownPage && (
+          <Link to={entityLink(e)} className="ml-3 font-semibold text-[#2f6fc6] hover:underline">
+            {e.entity_type === 'team' ? 'Team page →' : 'Player page →'}
+          </Link>
+        )}
       </div>
     </details>
   )
