@@ -100,7 +100,7 @@ def frame(
 
     # the headline: lines level with the badge are narrower; a long one steps down in
     # size rather than losing words
-    for size in (fmt.head, round(fmt.head * 0.9), round(fmt.head * 0.8)):
+    for size in (round(fmt.head * k) for k in (1, 0.9, 0.8, 0.72, 0.65)):
         head_font = font("display", size)
         line_h = round(size * 1.06)
         y_start = y
@@ -147,6 +147,8 @@ class Row:
     sub: str | None = None  # second line under the label, e.g. "412 shots"
     luck: float = 0.0  # part of a step drawn striped (same sign as value)
     digits: int = 1
+    explain: str | None = None  # plain-English line under the row, full width (explain=True)
+    unit: str = ""  # after a step's value, e.g. " pts"
 
 
 def nice_step(rough: float) -> float:
@@ -157,16 +159,28 @@ def nice_step(rough: float) -> float:
     return (1 if unit <= 1 else 2 if unit <= 2 else 5 if unit <= 5 else 10) * power
 
 
-def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, running=True, marker=None) -> None:
+def waterfall(
+    c: Canvas, box, rows: list[Row], fmt: Format, *, running=True, marker=None, explain=False
+) -> None:
     """Labels left, bars middle, values right, on an axis from 0. A total row's bar runs
     from 0; a step's bar floats from the running total (running=False: every bar stands
     on 0, for parts with no natural order). marker = (label, value) draws a dashed line
-    across the rows, labelled above them."""
+    across the rows, labelled above them. explain=True draws each row's explain line in
+    small grey text under it, across the full width."""
     x0, y0, x1, y1 = box
     lab_f = font("body_semi", fmt.label)
     val_f = font("body_semi", fmt.label)
     note_f = font("body", fmt.label)
     sub_f = font("body", round(fmt.label * 0.92))
+    # the explanation steps down in size until every row keeps room for its label and bar
+    for k in (0.7, 0.65, 0.6, 0.56):
+        ex_size = round(fmt.label * k)
+        ex_f = font("body", ex_size)
+        ex_h = round(ex_size * 1.28)
+        ex_lines = [c.wrap(r.explain, ex_f, x1 - x0) if explain and r.explain else [] for r in rows]
+        spare = y1 - y0 - sum(map(len, ex_lines)) * ex_h - (round(fmt.label * 1.9) if marker else 0)
+        if spare / len(rows) >= fmt.label * 1.5:
+            break
 
     label_w = min(max(c.text_width(r.label, lab_f) for r in rows), (x1 - x0) * 0.36)
     value_w = max(
@@ -200,14 +214,15 @@ def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, running=True, mar
 
     marker_space = round(fmt.label * 1.9) if marker else 0
     n_lines = len(rows) + sum(1 for r in rows if r.sub) * 0.75
-    row_h = (y1 - y0 - marker_space) / n_lines
+    row_h = (y1 - y0 - marker_space - sum(map(len, ex_lines)) * ex_h) / n_lines
     bar_h = min(round(row_h * 0.52), round(fmt.label * 1.05))
 
     if lo < 0 < hi:
         c.d.line((x(0), y0 + marker_space, x(0), y1), fill=SLATE_500, width=2)
 
     y = y0 + marker_space
-    for r, base, end in zip(rows, bases, ends, strict=True):
+    bands = []  # (top, bottom) of each row's bar line: the marker crosses these only
+    for r, base, end, lines in zip(rows, bases, ends, ex_lines, strict=True):
         h = row_h * (1.75 if r.sub else 1)
         cy = y + row_h / 2
         c.text(
@@ -234,12 +249,23 @@ def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, running=True, mar
             c.text((vx, cy), r.note, note_f, SLATE_400, "rm")
             vx -= c.text_width(f"  {r.note}", note_f)
         c.text((vx, cy), _value_text(r), val_f, WHITE, "rm")
-        y += h
+        bands.append((y, cy + bar_h / 2 + 4))
+        # the explanation hangs just under the label
+        ey = cy + fmt.label * 0.75
+        for line in lines:
+            c.text((x0, ey), line, ex_f, SLATE_400, "lt")
+            ey += ex_h
+        y += h + len(lines) * ex_h
 
     if marker:
         label, value = marker
         mx = x(value)
-        c.dashed_vline(mx, y0 + marker_space - fmt.label * 0.4, y - row_h * 0.1)
+        if any(ex_lines):
+            # broken at each explanation line, which runs under the bars
+            for i, (top, bottom) in enumerate(bands):
+                c.dashed_vline(mx, y0 + marker_space - fmt.label * 0.4 if i == 0 else top, bottom)
+        else:
+            c.dashed_vline(mx, y0 + marker_space - fmt.label * 0.4, y - row_h * 0.1)
         text = f"{label} {value:.1f}"
         tw = c.text_width(text, note_f)
         tx = min(max(mx - tw / 2, bx0), x1 - tw)
@@ -247,7 +273,7 @@ def waterfall(c: Canvas, box, rows: list[Row], fmt: Format, *, running=True, mar
 
 
 def _value_text(r: Row) -> str:
-    return f"{r.value:.{r.digits}f}" if r.total else signed(r.value, r.digits)
+    return f"{r.value:.{r.digits}f}" if r.total else signed(r.value, r.digits) + r.unit
 
 
 def _fit(c: Canvas, s: str, f, width: float) -> str:
@@ -421,38 +447,95 @@ def _goalie_starts(c: Canvas, box, g: dict, fmt: Format, body) -> None:
 # ---------------------------------------------------------------- player scoring breakdown
 
 
+# Same words as web/src/scoringBreakdown.ts. Each row: (explain line, headline ending), with
+# {more} / {many} following the bar's sign ("more"/"less", "more"/"fewer") and {lead}
+# saying what the bar is relative to ("1.2 more points than usual", "0.4 fewer points than
+# an average forward").
+WORDS = {
+    "Ice time": (
+        "{lead}, from playing {many} minutes. Power-play minutes count the most.",
+        "playing {more}",
+    ),
+    "Chance creation": (
+        "{lead}, from his team getting {many} chances while he’s on the ice.",
+        "his team getting {many} chances with him on the ice",
+    ),
+    "Finishing: his shots": (
+        "{lead}, from his own shots going in {more} often than expected.",
+        "his own shooting",
+    ),
+    "Finishing: teammates": (
+        "{lead}, from linemates’ shots going in {more} often than expected while he’s on the ice.",
+        "his linemates’ shooting",
+    ),
+    "Finishing": (
+        (
+            "{lead}, from shots going in {more} often than expected while he’s on the ice, "
+            "his and his linemates’."
+        ),
+        "shots going in {more} often with him on the ice",
+    ),
+    "Involvement (IPP)": (
+        "{lead}, from being in on {many} of the goals scored while he’s on the ice.",
+        "being in on {many} of the goals scored while he’s on the ice",
+    ),
+    "Empty-net points": ("{lead}, on empty-net goals.", "empty-net points"),
+}
+
+
+def _words(b: dict, r: Row, which: int) -> str:
+    noun = "forward" if b["position_group"] == "F" else "defenceman"
+    than = "than usual" if b["baseline_type"] == "normal" else f"than an average {noun}"
+    n = _fmt(r.value)
+    many = "more" if r.value >= 0 else "fewer"
+    return WORDS[r.label][which].format(
+        more="more" if r.value >= 0 else "less",
+        many=many,
+        lead=f"{n} {many} {'point' if n == '1' else 'points'} {than}",
+    )
+
+
 def player_rows(b: dict, baseline_label: str) -> list[Row]:
+    pts = " pts"
     if b["finish_split"]:
         finishing = [
-            Row("Finishing: his shots", b["contrib_finish_own"], luck=b["luck_finish_own"]),
-            Row("Finishing: teammates", b["contrib_finish_tm"], luck=b["contrib_finish_tm"]),
+            Row(
+                "Finishing: his shots", b["contrib_finish_own"], luck=b["luck_finish_own"], unit=pts
+            ),
+            Row(
+                "Finishing: teammates",
+                b["contrib_finish_tm"],
+                luck=b["contrib_finish_tm"],
+                unit=pts,
+            ),
         ]
     else:
-        finishing = [Row("Finishing", b["contrib_finishing"], luck=b["luck_finish_own"])]
+        finishing = [Row("Finishing", b["contrib_finishing"], luck=b["luck_finish_own"], unit=pts)]
+    noun = "forward" if b["position_group"] == "F" else "defenceman"
+    baseline_explain = (
+        f"What he’d have at his usual scoring rate over these {b['gp']} games."
+        if b["baseline_type"] == "normal"
+        else f"What an average {noun} would have over these {b['gp']} games."
+    )
     rows = [
-        Row(baseline_label, b["baseline_points"] + b["baseline_en_points"], total=True),
-        Row("Ice time", b["contrib_toi"]),
-        Row("Chance creation", b["contrib_chances"]),
+        Row(baseline_label, b["baseline_points"] + b["baseline_en_points"], total=True,
+            explain=baseline_explain),
+        Row("Ice time", b["contrib_toi"], unit=pts),
+        Row("Chance creation", b["contrib_chances"], unit=pts),
         *finishing,
-        Row("Involvement (IPP)", b["contrib_ipp"], luck=b["luck_ipp"]),
-    ]
+        Row("Involvement (IPP)", b["contrib_ipp"], luck=b["luck_ipp"], unit=pts),
+    ]  # fmt: skip
     if abs(b["contrib_en"]) >= 0.05:
-        rows.append(Row("Empty-net points", b["contrib_en"]))
+        rows.append(Row("Empty-net points", b["contrib_en"], unit=pts))
+    for r in rows[1:]:
+        r.explain = _words(b, r, 0)
     # partial coverage (games without NHL shift data) is stated where the number is
     actual = "Actual points" if b["gp"] == b["gp_all"] else f"Actual points ({b['gp']} GP)"
-    rows.append(Row(actual, b["actual_points"] + b["en_points"], total=True, digits=0))
+    rows.append(
+        Row(actual, b["actual_points"] + b["en_points"], total=True, digits=0,
+            explain=f"His points in these {b['gp']} games.")
+    )  # fmt: skip
     return rows
-
-
-PHRASES = {
-    "Ice time": "ice time",
-    "Chance creation": "chance creation",
-    "Finishing: his shots": "his own finishing",
-    "Finishing: teammates": "teammates’ finishing",
-    "Finishing": "finishing",
-    "Involvement (IPP)": "involvement",
-    "Empty-net points": "empty-net points",
-}
 
 
 def _fmt(n: float) -> str:
@@ -460,8 +543,9 @@ def _fmt(n: float) -> str:
 
 
 def player_headline(b: dict, rows: list[Row]) -> str:
-    """Same sentence as the player page: "6.5 points above his usual pace, 4 of them from
-    teammates' finishing." """
+    """Same sentence as the player page: "10.1 points above his usual pace, mostly from
+    being in on more of the goals scored while he’s on the ice." The biggest bar is named
+    in words, never by its label."""
     delta = rows[-1].value - rows[0].value
     pace = (
         "his usual pace"
@@ -477,7 +561,7 @@ def player_headline(b: dict, rows: list[Row]) -> str:
     if not same_way:
         return f"{head}."
     top = max(same_way, key=lambda r: abs(r.value))
-    return f"{head}, {_fmt(top.value)} of them from {PHRASES[top.label]}."
+    return f"{head}, mostly from {_words(b, top, 1)}."
 
 
 def prior_span(season: int) -> str:
@@ -507,7 +591,10 @@ def player_card(p: dict, fmt_name: str) -> tuple[bytes, str]:
     footer = f"{caption} · {SITE}/players/{p['player_id']}"
     c, box = frame(fmt, p["abbrev"], top, headline, footer, p.get("headshot"))
     sustainable = b["sustainable_points"] + b["en_points"]
-    waterfall(c, box, rows, fmt, marker=("Sustainable", sustainable))
+    # the explanation lines fit the tall download only
+    waterfall(
+        c, box, rows, fmt, marker=("Sustainable", sustainable), explain=fmt_name == "portrait"
+    )
     return c.png(), headline
 
 

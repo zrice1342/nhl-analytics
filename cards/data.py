@@ -109,12 +109,13 @@ def goalies(conn, season: int, as_of) -> list[dict]:
 
 
 def players(conn, season: int, as_of) -> list[dict]:
-    """Skaters who qualify for the scoring breakdown, with the baseline the page shows
-    first: his own normal when he has one, else his position's average."""
+    """Skaters who qualify for the scoring breakdown: one row per baseline he qualifies
+    for. The page shows his own normal first when he has one, else his position's
+    average; that row is his main card (card_id "{id}"). A player with both also gets
+    card_id "{id}-position", what the page's "Position avg" toggle shows."""
     rows = conn.execute(
         """
-        select distinct on (b.player_id)
-            b.player_id, p.full_name as name, p.position, t.abbrev, p.headshot_url, b.*
+        select b.player_id, p.full_name as name, p.position, t.abbrev, p.headshot_url, b.*
         from analytics_marts.agg_skater_scoring_breakdown b
         join analytics_marts.dim_players p using (player_id)
         join analytics_marts.dim_teams t on t.team_id = p.current_team_id
@@ -123,11 +124,15 @@ def players(conn, season: int, as_of) -> list[dict]:
         """,
         (season,),
     ).fetchall()
-    out = []
+    out, seen = [], set()
     for r in rows:
+        main = r["player_id"] not in seen
+        seen.add(r["player_id"])
         out.append(
             {
                 "player_id": r["player_id"],
+                "card_id": str(r["player_id"]) if main else f"{r['player_id']}-position",
+                "main": main,
                 "name": r["name"],
                 "position": r["position"],
                 "abbrev": r["abbrev"],

@@ -1,6 +1,6 @@
 """Share cards (cards/): drawn from fixture data, no database needed.
 
-Snapshots: tests/snapshots/cards.json holds the SHA-256 of every fixture card. A layout
+Snapshots: tests/snapshots/cards.json holds the SHA-256 of every fixture card's pixels. A layout
 change fails test_snapshots on purpose; look at the new images, then accept them with
 
     UPDATE_SNAPSHOTS=1 uv run pytest tests/test_cards.py
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from cards import templates
+from cards import data, templates
 from cards.data import ranks
 
 SNAPSHOTS = Path(__file__).parent / "snapshots" / "cards.json"
@@ -174,7 +174,9 @@ def test_no_text_under_24px_on_the_link_preview():
 def test_headline_is_short(kind, entity_id, row, render):
     _, headline = render(row, "og")
     words = [w for w in headline.split() if not re.search(r"\d", w)]
-    assert len(words) <= 18
+    # the player headline spells its reason out ("...being in on more of the goals scored
+    # while he’s on the ice"): 23 words at the longest
+    assert len(words) <= 24
 
 
 def test_team_headline_names_the_largest_part():
@@ -200,10 +202,20 @@ def test_player_headline_matches_the_page():
     rows = templates.player_rows(PLAYERS[0]["breakdown"], "His 2024–26 pace")
     # McDavid's fixture covers 22 of his 31 games: the headline says so
     assert templates.player_headline(PLAYERS[0]["breakdown"], rows) == (
-        "In 22 of 31 games: 20.6 points above his usual pace, 14.4 of them from teammates’ "
-        "finishing."
+        "In 22 of 31 games: 20.6 points above his usual pace, mostly from his linemates’ shooting."
     )
     assert rows[-1].label == "Actual points (22 GP)"
+    assert rows[1].explain == (
+        "4 more points than usual, from playing more minutes. Power-play minutes count the most."
+    )
+    assert rows[2].explain.startswith("4.9 fewer points than usual, from his team getting fewer")
+    assert templates._value_text(rows[1]) == "+4.0 pts"
+    assert templates._value_text(rows[0]) == "29.4"
+    # MacKinnon's biggest bar is chances; no jargon in any headline
+    mack = templates.player_rows(PLAYERS[2]["breakdown"], "His 2024–26 pace")
+    assert templates.player_headline(PLAYERS[2]["breakdown"], mack).endswith(
+        "mostly from his team getting more chances with him on the ice."
+    )
     full = dict(PLAYERS[0]["breakdown"], gp=31)
     rows = templates.player_rows(full, "His 2024–26 pace")
     assert templates.player_headline(full, rows).startswith("20.6 points above")
@@ -223,12 +235,40 @@ def test_ranks_share_ties():
     assert ranks(rows, "v", "id") == {2: 1, 1: 2, 3: 2}
 
 
+def pixel_hash(png):
+    """Hash the decoded image, not the PNG bytes: zlib builds differ across platforms, so the
+    same pixels compress to different files on Windows and on the Linux CI runner."""
+    img = Image.open(io.BytesIO(png))
+    return hashlib.sha256(f"{img.mode} {img.size}".encode() + img.tobytes()).hexdigest()
+
+
 def test_snapshots():
     got = {}
     for kind, entity_id, row, render in CASES:
         for fmt in ("og", "portrait"):
-            got[f"{kind}/{entity_id}/{fmt}"] = hashlib.sha256(render(row, fmt)[0]).hexdigest()
+            got[f"{kind}/{entity_id}/{fmt}"] = pixel_hash(render(row, fmt)[0])
     if os.environ.get("UPDATE_SNAPSHOTS"):
         SNAPSHOTS.parent.mkdir(exist_ok=True)
         SNAPSHOTS.write_text(json.dumps(got, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     assert got == json.loads(SNAPSHOTS.read_text(encoding="utf-8"))
+
+
+def test_position_card_only_when_the_page_can_toggle():
+    # rows as the query returns them: per player, his own normal first
+    rows = [
+        {"player_id": 1, "baseline_type": "normal"},
+        {"player_id": 1, "baseline_type": "position"},
+        {"player_id": 2, "baseline_type": "position"},  # no prior seasons: position only
+    ]
+    for r in rows:
+        r.update(name="X", position="C", abbrev="CAR", headshot_url=None)
+
+    class Conn:
+        def execute(self, *_):
+            return self
+
+        def fetchall(self):
+            return rows
+
+    got = [(p["card_id"], p["main"]) for p in data.players(Conn(), 20262027, AS_OF)]
+    assert got == [("1", True), ("1-position", False), ("2", True)]

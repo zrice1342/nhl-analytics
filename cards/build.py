@@ -9,6 +9,9 @@ Bucket layout (served publicly at CARDS_PUBLIC_URL, e.g. https://cards.hockeygdb
 
     og/{kind}/{id}.png          1200x630 link preview (og:image), fetched as ...png?v={as_of}
     portrait/{kind}/{id}.png    1080x1350 download, served as an attachment
+    portrait/player/{id}-position.png
+                                the same download vs his position's average, for a player
+                                whose page can show both (its "Position avg" toggle)
     meta/{kind}/{id}.json       title, description, alt text and image URL for the
                                 website's link-preview middleware (web/middleware.ts)
     manifest.json               {"as_of": ..., "season": ...}
@@ -53,9 +56,17 @@ def render_all(out: Path) -> dict:
             ("goalie", g["player_id"], g, templates.goalie_card, f"{g['name']}: goaltending")
             for g in data.goalies(conn, season, as_of)
         ]
+        skaters = data.players(conn, season, as_of)
         entities += [
-            ("player", p["player_id"], p, templates.player_card, f"{p['name']}: scoring breakdown")
-            for p in data.players(conn, season, as_of)
+            ("player", p["card_id"], p, templates.player_card, f"{p['name']}: scoring breakdown")
+            for p in skaters
+            if p["main"]
+        ]
+        # download only: the link preview and meta always show the page's main card
+        extra = [
+            ("player", p["card_id"], p, templates.player_card, None)
+            for p in skaters
+            if not p["main"]
         ]
         entities += [
             ("event", e["event_id"], e, templates.event_card, f"{_who(e)}: {_tag(e)}")
@@ -65,7 +76,7 @@ def render_all(out: Path) -> dict:
     headshots = fetch_headshots(
         sorted({row["headshot_url"] for *_, row, _, _ in entities if row.get("headshot_url")})
     )
-    for *_, row, _, _ in entities:
+    for *_, row, _, _ in entities + extra:
         row["headshot"] = headshots.get(row.get("headshot_url"))
 
     manifest = {"season": season, "as_of": as_of.isoformat()}
@@ -86,11 +97,15 @@ def render_all(out: Path) -> dict:
         meta_path = out / "meta" / kind / f"{entity_id}.json"
         meta_path.parent.mkdir(parents=True, exist_ok=True)
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    for kind, card_id, row, render, _ in extra:
+        path = out / "portrait" / kind / f"{card_id}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(render(row, "portrait")[0])
     (out / "manifest.json").write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
     counts = {
         k: sum(1 for e in entities if e[0] == k) for k in ("team", "goalie", "player", "event")
     }
-    print(f"rendered {counts} for {season} as of {as_of}")
+    print(f"rendered {counts} (+{len(extra)} position downloads) for {season} as of {as_of}")
     return manifest
 
 

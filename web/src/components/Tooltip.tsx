@@ -13,6 +13,8 @@ const ROOM_BELOW = 120 // px; with less space than this under the trigger, open 
 
 // The bubble is portaled to <body> with position: fixed, so scroll containers and
 // overflow-hidden cards (tables, the game log) can't clip it.
+// A mouse opens it on hover; a touch opens it on tap (tap again, or anywhere else, to
+// close). Inside a button or link the tap belongs to that control (sorting a column, say).
 export default function Tooltip({ text, children }: TooltipProps) {
   const triggerRef = useRef<HTMLSpanElement>(null)
   const [style, setStyle] = useState<CSSProperties | null>(null)
@@ -32,14 +34,30 @@ export default function Tooltip({ text, children }: TooltipProps) {
 
   const hide = () => setStyle(null)
 
+  // the pointer that started the current click: hover handles the mouse, click handles touch
+  const pointer = useRef('mouse')
+  const inControl = () => !!triggerRef.current?.parentElement?.closest('button, a, [role="button"]')
+
+  function tap() {
+    if (pointer.current === 'mouse' || inControl()) return
+    if (style) hide()
+    else show()
+  }
+
   // a fixed bubble would detach from its trigger on scroll, so close it instead
   useEffect(() => {
     if (!style) return
+    // a tap anywhere outside the trigger closes it
+    const outside = (e: PointerEvent) => {
+      if (!triggerRef.current?.contains(e.target as Node)) hide()
+    }
     window.addEventListener('scroll', hide, true)
     window.addEventListener('resize', hide)
+    document.addEventListener('pointerdown', outside)
     return () => {
       window.removeEventListener('scroll', hide, true)
       window.removeEventListener('resize', hide)
+      document.removeEventListener('pointerdown', outside)
     }
   }, [style])
 
@@ -48,8 +66,10 @@ export default function Tooltip({ text, children }: TooltipProps) {
       <span
         ref={triggerRef}
         aria-describedby={style ? id : undefined}
-        onMouseEnter={show}
-        onMouseLeave={hide}
+        onPointerDown={(e) => (pointer.current = e.pointerType)}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && show()}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
+        onClick={tap}
         onFocus={show}
         onBlur={hide}
         className="inline-flex cursor-help underline decoration-slate-400 decoration-dotted underline-offset-4"

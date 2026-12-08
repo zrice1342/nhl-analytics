@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { breakdownQuery } from '../api/queries'
 import type { Scope, ScoringBreakdown } from '../api/types'
 import {
+  actualExplain,
   actualLabel,
   actualTotal,
   baselineCaption,
+  baselineExplain,
   baselineLabel,
   baselineTotal,
   breakdownBars,
@@ -61,7 +63,13 @@ export default function PlayerScoringBreakdown({ playerId, scope }: { playerId: 
       }
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <DownloadCard kind="player" id={playerId} scope={scope} />
+          {/* the card matches the toggle: "{id}-position" exists for a player with both */}
+          <DownloadCard
+            key={row.baseline_type}
+            kind="player"
+            id={row.baseline_type === 'position' && options.length > 1 ? `${playerId}-position` : playerId}
+            scope={scope}
+          />
           {options.length > 1 && (
             <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-sm" role="group" aria-label="Compare with">
               {options.map((o) => (
@@ -83,9 +91,10 @@ export default function PlayerScoringBreakdown({ playerId, scope }: { playerId: 
       }
     >
       <Waterfall
-        start={{ label: baselineLabel(row, scope.season), value: baselineTotal(row) }}
+        start={{ label: baselineLabel(row, scope.season), value: baselineTotal(row), explain: baselineExplain(row) }}
         steps={breakdownBars(row)}
-        end={{ label: actualLabel(row), value: actualTotal(row), digits: 0 }}
+        end={{ label: actualLabel(row), value: actualTotal(row), digits: 0, explain: actualExplain(row) }}
+        unit=" pts"
         marker={{
           label: 'Sustainable',
           value: sustainableTotal(row),
