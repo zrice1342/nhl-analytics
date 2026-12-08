@@ -12,7 +12,7 @@ export interface WaterfallStep {
   luck?: number
   /** extra detail under the label's tooltip text, e.g. a split the bar doesn't show */
   detail?: string
-  /** a plain-English line always shown under the label */
+  /** a plain-English reading of this bar for the label's tooltip, in place of description */
   explain?: string
 }
 
@@ -20,6 +20,7 @@ export interface WaterfallTotal {
   label: ReactNode
   value: number
   digits?: number
+  /** the label's tooltip */
   explain?: string
 }
 
@@ -52,7 +53,7 @@ function niceStep(rough: number) {
 const stripes = (color: string) => `repeating-linear-gradient(135deg, ${color} 0 4px, ${color}55 4px 7px)`
 
 // label column, then the track; values sit beside their bars inside the track
-const GRID = 'grid grid-cols-[minmax(0,7.25rem)_minmax(0,1fr)] gap-x-2 sm:gap-x-3 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]'
+const GRID = 'grid grid-cols-[minmax(0,7.25rem)_minmax(0,1fr)] gap-2 sm:gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]'
 // room on the right of the track for the value beside the longest bar ("+14.4 pts")
 const TRACK = 'mr-16 sm:mr-20'
 
@@ -61,9 +62,6 @@ const TRACK = 'mr-16 sm:mr-20'
  * total, on one points axis from 0. Thin connectors carry the running total from bar to
  * bar; each value sits just past the end of its bar. An optional dashed marker shows a
  * reference value across every row, labelled at the top.
- *
- * A row's explain line sits under its label: beside the bar from sm up, across the full
- * width on a phone (where the connectors are left out, as they would cross the text).
  */
 export default function Waterfall({
   start,
@@ -86,10 +84,9 @@ export default function Waterfall({
   const span = hi - lo || 1
   const x = (v: number) => ((v - lo) / span) * 100
 
-  // spans the whole track cell and half of each gap, so it runs unbroken past tall rows
   const markerLine = marker && (
     <div
-      className="pointer-events-none absolute -inset-y-[5px] border-l-2 border-dashed border-slate-500"
+      className="pointer-events-none absolute inset-y-[-0.3rem] border-l-2 border-dashed border-slate-500"
       style={{ left: `${x(marker.value)}%` }}
       aria-hidden
     />
@@ -117,34 +114,32 @@ export default function Waterfall({
     )
   }
 
-  /** the line carrying the running total down to the next row's bar (rows are 10px apart, bars 2px into a row) */
+  /** the line carrying the running total down from the row above */
   const connector = (at: number) => (
-    <div className="absolute -bottom-3 top-4 hidden w-px bg-slate-300 sm:block" style={{ left: `${x(at)}%` }} aria-hidden />
+    <div className="absolute bottom-full h-[0.875rem] w-px bg-slate-300" style={{ left: `${x(at)}%` }} aria-hidden />
   )
 
   const solid = (color: string) => <div className="h-full w-full" style={{ background: color }} />
 
-  const row = (key: string, label: ReactNode, explain: string | undefined, track: ReactNode, down?: number, total = false) => (
-    <li key={key} className={`${GRID} items-start text-[13px] sm:text-sm ${total ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
+  const totalLabel = (t: WaterfallTotal) => (t.explain ? <Tooltip text={t.explain}>{t.label}</Tooltip> : t.label)
+
+  const row = (key: string, label: ReactNode, track: ReactNode, total = false) => (
+    <li key={key} className={`${GRID} items-center text-[13px] sm:text-sm ${total ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
       {/* labels wrap rather than truncate: on a phone "Finishing: teammates" takes 2 lines */}
       <span className="leading-tight">{label}</span>
-      <div className={`${TRACK} relative self-stretch ${explain ? 'sm:row-span-2' : ''}`}>
-        <div className="relative mt-0.5 h-3.5">
+      <div className={TRACK}>
+        <div className="relative h-3.5">
           {lo < 0 && <div className="absolute inset-y-0 w-px bg-slate-300" style={{ left: `${x(0)}%` }} aria-hidden />}
           {track}
+          {markerLine}
         </div>
-        {down !== undefined && connector(down)}
-        {markerLine}
       </div>
-      {explain && (
-        <p className="col-span-2 mt-0.5 text-[13px] font-normal leading-snug text-slate-500 sm:col-span-1">{explain}</p>
-      )}
     </li>
   )
 
   return (
     <div>
-      <ul className="space-y-2.5">
+      <ul className="space-y-2">
         {marker && (
           <li className={GRID}>
             <span />
@@ -158,17 +153,10 @@ export default function Waterfall({
             </div>
           </li>
         )}
-        {row(
-          'start',
-          start.label,
-          start.explain,
-          bar(0, start.value, solid(TOTAL), start.value.toFixed(start.digits ?? digits)),
-          steps.length ? start.value : undefined,
-          true,
-        )}
+        {row('start', totalLabel(start), bar(0, start.value, solid(TOTAL), start.value.toFixed(start.digits ?? digits)), true)}
         {steps.map((s, i) => {
           const color = s.value >= 0 ? BETTER : WORSE
-          const text = [s.description, s.detail].filter(Boolean).join(' ')
+          const text = [s.explain ?? s.description, s.detail].filter(Boolean).join(' ')
           // the repeatable part solid, from the running total; the luck beyond it striped
           const luckShare = s.value === 0 ? 0 : Math.min(Math.abs((s.luck ?? 0) / s.value), 1)
           const fill =
@@ -183,14 +171,14 @@ export default function Waterfall({
           return row(
             s.label,
             text ? <Tooltip text={text}>{s.label}</Tooltip> : s.label,
-            s.explain,
-            bar(bases[i], bases[i] + s.value, fill, `${signed(s.value, digits)}${unit}`),
-            // down to the next step; the final total is drawn from 0, so the last step stops
-            i < steps.length - 1 ? bases[i] + s.value : undefined,
+            <>
+              {connector(bases[i])}
+              {bar(bases[i], bases[i] + s.value, fill, `${signed(s.value, digits)}${unit}`)}
+            </>,
           )
         })}
         <li className="border-t border-slate-200" aria-hidden />
-        {row('end', end.label, end.explain, bar(0, end.value, solid(TOTAL), end.value.toFixed(end.digits ?? digits)), undefined, true)}
+        {row('end', totalLabel(end), bar(0, end.value, solid(TOTAL), end.value.toFixed(end.digits ?? digits)), true)}
         <li className={GRID} aria-hidden>
           <span />
           <div className={TRACK}>

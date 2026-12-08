@@ -103,7 +103,7 @@ export default function PlayerScoringBreakdown({ playerId, scope }: { playerId: 
         }}
       />
       <p className="mt-2 text-xs text-slate-500">
-        Points {baselineCaption(row, scope.season)}, at his {row.gp} games. Striped parts are luck, not expected to last.
+        Points {baselineCaption(row, scope.season)}, at his {row.gp} games. Striped parts are luck, not expected to last. Tap or hover a row’s name for what it means.
         {row.gp < row.gp_all &&
           ` Covers ${row.gp} of his ${row.gp_all} games: the NHL hasn’t published shift data for the rest.`}
       </p>
