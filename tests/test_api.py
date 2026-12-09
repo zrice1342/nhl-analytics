@@ -593,6 +593,8 @@ def test_feed_shows_cards_best_first(client, feed):
     from datetime import date, timedelta
 
     assert all(e["merged_into"] is None for e in feed)
+    # a change that grew is shown once, as its newest card
+    assert all(e["state"] != "grown" for e in feed)
     scores = [e["score"] for e in feed]
     assert scores == sorted(scores, reverse=True)
     newest = max(date.fromisoformat(e["last_seen"]) for e in feed)

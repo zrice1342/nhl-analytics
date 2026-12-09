@@ -60,7 +60,7 @@ export function rowValues(e: ChangeEvent): RowValues {
     case 'xgf_pct':
     case 'starter_share': {
       const d = Math.round((after - before) * 100)
-      return { from: before, to: after, fromLabel: pct(before), toLabel: pct(after), delta: sign(d, `${Math.abs(d)} pts`), color: tone }
+      return { from: before, to: after, fromLabel: pct(before), toLabel: pct(after), delta: sign(d, String(Math.abs(d))), color: tone }
     }
     case 'xgf60':
     case 'xga60':

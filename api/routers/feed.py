@@ -1,7 +1,8 @@
 """What Changed: the feed of rare swings (feed/detect.py -> fct_change_events).
 
 A card is shown when it isn't merged into another card for the same player that day
-(merged_into is null) and isn't over the per-team daily cap (capped). Merged cards are
+(merged_into is null), isn't over the per-team daily cap (capped) and hasn't been replaced
+by a bigger card for the same change (state 'grown'). Merged and grown cards are
 still listed on a player's own page: there every change counts.
 """
 
@@ -34,6 +35,8 @@ def list_feed(
         sql.SQL("season = %(season)s"),
         sql.SQL("merged_into is null"),
         sql.SQL("not capped"),
+        # replaced by a newer, bigger card for the same change: show only that one
+        sql.SQL("state <> 'grown'"),
         sql.SQL(
             "first_seen > (select max(last_seen) from analytics_marts.fct_change_events"
             " where season = %(season)s) - %(days)s"
