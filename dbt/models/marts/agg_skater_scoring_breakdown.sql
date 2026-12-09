@@ -18,7 +18,11 @@
   Baselines:
     normal   - his two previous regular seasons, weighted (var breakdown_prior_weights),
                as per-game rates at his current GP. Only with breakdown_min_prior_gp games.
-    position - the average forward or defenceman this season, at his GP.
+    position - the average forward or defenceman this season, at his GP and at his own
+               ice time: an average player's scoring rates at his minutes. Ice time
+               cancels (contrib_toi = 0), so the bars are rate differences only; against
+               the position the ice-time bar would only restate that good players play
+               more.
   Finishing and IPP baselines are shrunk toward the position mean (seed
   scoring_shrinkage, fitted by ml/breakdown/fit_shrinkage.py), never raw.
 
@@ -160,7 +164,7 @@ baselines as (
     select
         a.*,
         'position',
-        a.pa_t,
+        a.t1,       -- his own minutes: the ice-time factor cancels
         a.pa_c,
         a.pa_own,
         a.pa_tm,
@@ -183,6 +187,9 @@ factors as (
         greatest(coalesce(b.own0 + b.tm0, 0), 1e-6)                     as f0,
         greatest(coalesce(b.i0, 0), 1e-6)                               as i0,
         b.own0, b.tm0,
+        -- minutes per game, his now and the baseline's (for labels, not the math)
+        b.t1 * 60                                                       as toi_now,
+        coalesce(b.t0, 0) * 60                                          as toi_base,
         greatest(b.t1, 1e-6)                                            as t1,
         greatest(coalesce(b.c1, b.c0, 0), 1e-6)                         as c1,
         greatest(coalesce(b.own1 + b.tm1, b.own0 + b.tm0, 0), 1e-6)     as f1,
@@ -244,6 +251,10 @@ summed as (
         sum(tm_goals_vs_base)                   as finish_tm_goals,
         sum(luck_own)                           as luck_own,
         sum(luck_ipp)                           as luck_ipp,
+        sum(toi_now)                            as toi_per_gp_now,
+        sum(toi_base)                           as toi_per_gp_base,
+        sum(toi_now) filter (where state = 'pp')    as toi_pp_per_gp_now,
+        sum(toi_base) filter (where state = 'pp')   as toi_pp_per_gp_base,
         -- identity checks (tests): factors multiply back to points in every state
         max(abs(p1 - p))                        as max_state_identity_error
     from contributions
@@ -304,6 +315,12 @@ select
     s.en_points::float                                                  as en_points,
     coalesce(s.baseline_en_points, 0)::float                            as baseline_en_points,
     s.contrib_toi::float                                                as contrib_toi,
+    -- minutes per game (all situations, and on the power play): his this season, and
+    -- what the baseline assumes (his past for 'normal'; his own for 'position')
+    s.toi_per_gp_now::float                                             as toi_per_gp_now,
+    s.toi_per_gp_base::float                                            as toi_per_gp_base,
+    coalesce(s.toi_pp_per_gp_now, 0)::float                             as toi_pp_per_gp_now,
+    coalesce(s.toi_pp_per_gp_base, 0)::float                            as toi_pp_per_gp_base,
     s.contrib_chances::float                                            as contrib_chances,
     s.contrib_finishing::float                                          as contrib_finishing,
     s.finish_split,

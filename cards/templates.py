@@ -485,7 +485,9 @@ WORDS = {
 
 def _words(b: dict, r: Row, which: int) -> str:
     noun = "forward" if b["position_group"] == "F" else "defenceman"
-    than = "than usual" if b["baseline_type"] == "normal" else f"than an average {noun}"
+    than = (
+        "than usual" if b["baseline_type"] == "normal" else f"than an average {noun} at his minutes"
+    )
     n = _fmt(r.value)
     many = "more" if r.value >= 0 else "fewer"
     return WORDS[r.label][which].format(
@@ -512,15 +514,18 @@ def player_rows(b: dict, baseline_label: str) -> list[Row]:
     else:
         finishing = [Row("Finishing", b["contrib_finishing"], luck=b["luck_finish_own"], unit=pts)]
     noun = "forward" if b["position_group"] == "F" else "defenceman"
+    minutes = round(b["toi_per_gp_now"] * 60)
     baseline_explain = (
         f"What he’d have at his usual scoring rate over these {b['gp']} games."
         if b["baseline_type"] == "normal"
-        else f"What an average {noun} would have over these {b['gp']} games."
+        else f"What a typical {noun} would score in his {minutes // 60}:{minutes % 60:02d} a game "
+        f"over {b['gp']} games."
     )
     rows = [
         Row(baseline_label, b["baseline_points"] + b["baseline_en_points"], total=True,
             explain=baseline_explain),
-        Row("Ice time", b["contrib_toi"], unit=pts),
+        # against the position average the baseline plays his minutes: no ice-time bar
+        *([Row("Ice time", b["contrib_toi"], unit=pts)] if b["baseline_type"] == "normal" else []),
         Row("Chance creation", b["contrib_chances"], unit=pts),
         *finishing,
         Row("Involvement (IPP)", b["contrib_ipp"], luck=b["luck_ipp"], unit=pts),
@@ -550,7 +555,7 @@ def player_headline(b: dict, rows: list[Row]) -> str:
     pace = (
         "his usual pace"
         if b["baseline_type"] == "normal"
-        else f"an average {'forward' if b['position_group'] == 'F' else 'defenceman'}’s pace"
+        else f"an average {'forward' if b['position_group'] == 'F' else 'defenceman'} at his minutes"
     )
     games = f"In {b['gp']} of {b['gp_all']} games: " if b["gp"] < b["gp_all"] else ""
     if abs(delta) < 0.5:
@@ -580,7 +585,11 @@ def player_card(p: dict, fmt_name: str) -> tuple[bytes, str]:
         )
     else:
         noun = "forward" if b["position_group"] == "F" else "defenceman"
-        start_label, caption = f"Average {noun}", f"vs an average {noun}"
+        start_label, caption = (
+            # short enough for the label column: its line and the caption say "his minutes"
+            f"Average {noun}",
+            f"vs an average {noun} at his minutes",
+        )
     rows = player_rows(b, start_label)
     headline = player_headline(b, rows)
     games = f"{b['gp']} GP" if b["gp"] == b["gp_all"] else f"{b['gp']} of {b['gp_all']} GP"

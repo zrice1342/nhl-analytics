@@ -74,6 +74,7 @@ def breakdown(baseline, split=True, **over):
         "contrib_chances": -4.9, "contrib_finishing": 15.9, "finish_split": split,
         "contrib_finish_own": 1.5 if split else None, "contrib_finish_tm": 14.4 if split else None,
         "luck_finish_own": 1.5, "contrib_ipp": 4.1, "luck_ipp": 3.9, "contrib_en": 1.4,
+        "toi_per_gp_now": 21.4,
     }  # fmt: skip
     b.update(over)
     return b
@@ -84,7 +85,8 @@ PLAYERS = [
      "breakdown": breakdown("normal")},
     {"player_id": 8480069, "name": "Cale Makar", "position": "D", "abbrev": "COL",
      "breakdown": breakdown("position", position_group="D", gp=24, gp_all=24, contrib_en=0.0,
-                            baseline_points=6.2, baseline_en_points=0.2, actual_points=24.0,
+                            baseline_points=10.2, contrib_toi=0.0, toi_per_gp_now=24.6,
+                            baseline_en_points=0.2, actual_points=24.0,
                             en_points=0.0, sustainable_points=16.8)},
     {"player_id": 8477492, "name": "Nathan MacKinnon", "position": "C", "abbrev": "COL",
      "breakdown": breakdown("normal", split=False, contrib_finishing=-3.0, luck_finish_own=-1.0,

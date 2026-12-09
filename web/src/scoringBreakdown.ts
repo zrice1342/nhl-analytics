@@ -2,6 +2,7 @@
 // Pure functions: the player page and anything else that describes a breakdown share them.
 import type { ScoringBreakdown } from './api/types'
 import { GLOSSARY } from './glossary'
+import { toi } from './format'
 
 export interface BreakdownBar {
   key: 'toi' | 'chances' | 'finish_own' | 'finish_tm' | 'finishing' | 'ipp' | 'en'
@@ -19,9 +20,11 @@ export interface BreakdownBar {
 
 const goals = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`
 
-/** "than usual" / "than an average forward" */
+const noun = (b: ScoringBreakdown) => (b.position_group === 'F' ? 'forward' : 'defenceman')
+
+/** "than usual" / "than an average forward at his minutes" */
 function than(b: ScoringBreakdown): string {
-  return b.baseline_type === 'normal' ? 'than usual' : `than an average ${b.position_group === 'F' ? 'forward' : 'defenceman'}`
+  return b.baseline_type === 'normal' ? 'than usual' : `than an average ${noun(b)} at his minutes`
 }
 
 /** "1.2 more points than usual" / "1.2 fewer points than an average forward": every step's line leads with what it is relative to */
@@ -71,7 +74,7 @@ export function breakdownBars(b: ScoringBreakdown): BreakdownBar[] {
       ]
   const more = (v: number) => (up(v) ? 'more' : 'less')
   const many = (v: number) => (up(v) ? 'more' : 'fewer')
-  return [
+  const bars: BreakdownBar[] = [
     {
       key: 'toi',
       label: 'Ice time',
@@ -107,6 +110,8 @@ export function breakdownBars(b: ScoringBreakdown): BreakdownBar[] {
       description: GLOSSARY.bdEmptyNet,
     },
   ]
+  // against the position average the baseline plays his minutes: no ice-time bar (it is 0)
+  return b.baseline_type === 'position' ? bars.filter((bar) => bar.key !== 'toi') : bars
 }
 
 /** totals including empty-net points: what the waterfall starts and ends on */
@@ -117,21 +122,21 @@ export const sustainableTotal = (b: ScoringBreakdown) => b.sustainable_points + 
 /** the line under the baseline row */
 export function baselineExplain(b: ScoringBreakdown): string {
   if (b.baseline_type === 'normal') return `What he’d have at his usual scoring rate over these ${b.gp} games.`
-  return `What an average ${b.position_group === 'F' ? 'forward' : 'defenceman'} would have over these ${b.gp} games.`
+  return `What a typical ${noun(b)} would score in his ${toi(b.toi_per_gp_now * 60)} a game over ${b.gp} games.`
 }
 
 /** the line under the actual-points row */
 export const actualExplain = (b: ScoringBreakdown) => `His points in these ${b.gp} games.`
 
-/** "His 2024–26 pace" / "Average forward" */
+/** "His 2024–26 pace" / "Average forward at his minutes" */
 export function baselineLabel(b: ScoringBreakdown, season: number): string {
-  if (b.baseline_type === 'position') return b.position_group === 'F' ? 'Average forward' : 'Average defenceman'
+  if (b.baseline_type === 'position') return `Average ${noun(b)} at his minutes`
   return `His ${priorSpan(season)} pace`
 }
 
-/** "vs his 2024–26 normal" / "vs an average forward" (for footers and image captions) */
+/** "vs his 2024–26 normal" / "vs an average forward at his minutes" (for footers and image captions) */
 export function baselineCaption(b: ScoringBreakdown, season: number): string {
-  if (b.baseline_type === 'position') return b.position_group === 'F' ? 'vs an average forward' : 'vs an average defenceman'
+  if (b.baseline_type === 'position') return `vs an average ${noun(b)} at his minutes`
   return `vs his ${priorSpan(season)} normal`
 }
 
@@ -150,8 +155,7 @@ const fmt = (n: number) => Math.abs(n).toFixed(1).replace(/\.0$/, '')
  */
 export function breakdownHeadline(b: ScoringBreakdown): string {
   const delta = actualTotal(b) - baselineTotal(b)
-  const pace =
-    b.baseline_type === 'normal' ? 'his usual pace' : b.position_group === 'F' ? 'an average forward’s pace' : 'an average defenceman’s pace'
+  const pace = b.baseline_type === 'normal' ? 'his usual pace' : `an average ${noun(b)} at his minutes`
   if (Math.abs(delta) < 0.5) return `${coverage(b)}Right on ${pace}.`
   const direction = delta > 0 ? 'above' : 'below'
   const sameWay = breakdownBars(b).filter((bar) => Math.sign(bar.value) === Math.sign(delta))

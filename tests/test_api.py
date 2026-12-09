@@ -557,6 +557,12 @@ def test_scoring_breakdown_adds_up(client):
         # (2025-26 has shift data for every game)
         assert r["gp"] == r["gp_all"]
         assert r["actual_points"] + r["en_points"] == r["points_all"]
+        # minutes per game for the labels; against the position average the baseline
+        # plays his minutes, so there is no ice-time bar
+        assert 10 < r["toi_per_gp_now"] < 30 and 0 < r["toi_pp_per_gp_now"] < r["toi_per_gp_now"]
+        if r["baseline_type"] == "position":
+            assert r["contrib_toi"] == 0
+            assert r["toi_per_gp_base"] == pytest.approx(r["toi_per_gp_now"])
 
 
 def test_scoring_breakdown_unknown_player_is_404(client):

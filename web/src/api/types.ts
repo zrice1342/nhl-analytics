@@ -112,7 +112,13 @@ export interface ScoringBreakdown {
   sustainable_points: number
   en_points: number
   baseline_en_points: number
+  /** 0 against the position average: that baseline plays his minutes */
   contrib_toi: number
+  /** minutes per game, all situations and on the PP: his this season, and what the baseline assumes */
+  toi_per_gp_now: number
+  toi_per_gp_base: number
+  toi_pp_per_gp_now: number
+  toi_pp_per_gp_base: number
   contrib_chances: number
   contrib_finishing: number
   /** false when his finishing and his teammates' point opposite ways: show the net only */

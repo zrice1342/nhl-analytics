@@ -194,7 +194,14 @@ class ScoringBreakdown(BaseModel):
     sustainable_points: float
     en_points: float
     baseline_en_points: float
+    # 0 against the position average: that baseline plays his minutes
     contrib_toi: float
+    # minutes per game, all situations and on the power play: his this season, and what the
+    # baseline assumes (his past for 'normal'; his own, the same as now, for 'position')
+    toi_per_gp_now: float
+    toi_per_gp_base: float
+    toi_pp_per_gp_now: float
+    toi_pp_per_gp_base: float
     contrib_chances: float
     contrib_finishing: float
     # the finishing split into his shots / teammates; null when they point opposite ways

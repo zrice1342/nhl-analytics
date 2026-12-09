@@ -455,6 +455,10 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "not finish_split or abs(contrib_finish_own + contrib_finish_tm - contrib_finishing) < 0.01"
+      # against the position average, ice time is part of the baseline: no ice-time bar
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "baseline_type = 'normal' or (abs(contrib_toi) < 1e-9 and abs(toi_per_gp_base - toi_per_gp_now) < 1e-9)"
     columns:
       - name: baseline_type
         data_tests:
