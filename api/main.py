@@ -36,3 +36,10 @@ def health() -> dict:
     with pool.connection() as conn:
         conn.execute("select 1")
     return {"status": "ok"}
+
+
+@app.get("/ping", tags=["meta"])
+def ping() -> dict:
+    """Keep-warm check for Render: answers without touching the database, so pinging it
+    every few minutes doesn't keep Neon awake too (/health does)."""
+    return {"status": "ok"}

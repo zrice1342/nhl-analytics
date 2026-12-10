@@ -19,6 +19,12 @@ on:
         description: Publish to Neon (untick for a dry run that only builds and tests)
         type: boolean
         default: true
+      rebuild:
+        # the Raspberry Pi dispatches with rebuild=false every 10 minutes: GitHub delays
+        # scheduled runs (once by 13.5 hours), a dispatched one starts in seconds
+        description: Rebuild even if nothing changed (untick to only check for new games)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -53,7 +59,7 @@ jobs:
     needs: check
     if: >-
       needs.check.outputs.changed != '0'
-      || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'workflow_dispatch' && inputs.rebuild)
       || github.event.schedule == '37 10 * * *'
     # never two rebuilds at once: both would publish, and the second swap would fail on
     # the lock. A rebuild that comes up while one runs waits; a newer one replaces it

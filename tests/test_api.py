@@ -16,6 +16,18 @@ def test_health(client):
     assert r.json() == {"status": "ok"}
 
 
+def test_ping_skips_the_database(client, monkeypatch):
+    from api import main
+
+    def no_db():
+        raise AssertionError("/ping must not open a database connection")
+
+    monkeypatch.setattr(main.pool, "connection", no_db)
+    r = client.get("/ping")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
 def test_teams_returns_all_32(client):
     r = client.get("/teams")
     assert r.status_code == 200
